@@ -1,6 +1,6 @@
 'use strict';
 
-/* global STARTER_FOODS, ACTIVITIES */
+/* global STARTER_FOODS, HAWKER_FOODS, ACTIVITIES */
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
@@ -389,7 +389,7 @@ function foodRow(food, tag) {
 
 function renderLocalResults(q) {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-  const hit = (f) => words.every((w) => `${f.name} ${f.brand || ''}`.toLowerCase().includes(w));
+  const hit = (f) => words.every((w) => `${f.name} ${f.brand || ''} ${f.alt || ''}`.toLowerCase().includes(w));
   const rows = [];
   const seen = [];
   const push = (list, tag, limit) => {
@@ -402,7 +402,7 @@ function renderLocalResults(q) {
   };
   push(state.recents, 'Recent', words.length ? 20 : 12);
   push(state.foods, 'My food', 30);
-  if (words.length) push(STARTER_FOODS, '', 30);
+  if (words.length) { push(HAWKER_FOODS, 'Hawker', 30); push(STARTER_FOODS, '', 30); }
   $('results').replaceChildren(...rows);
   if (!words.length) {
     $('searchStatus').textContent = rows.length ? '' : 'Type a food, or press Search online for packaged products.';
@@ -557,6 +557,7 @@ function openDetail(food, meal, entry) {
   $('dSource').textContent = {
     off: 'From Open Food Facts. Check it against the pack.',
     starter: 'Typical values for this food. Brands and cooking methods vary.',
+    hpb: 'Health Promotion Board figure (SG FoodID) for one standard serving. Stalls and portions vary.',
   }[food.src] || '';
   renderDetailNutri();
   if (!sheet.open) sheet.showModal();
