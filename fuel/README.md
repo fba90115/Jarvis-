@@ -6,7 +6,7 @@ A food diary and weight tracker that runs in the browser. Each person signs in w
 
 - **Diary**: log breakfast, lunch, dinner and snacks. See calories left for the day, and protein, carbs and fat against your targets. Log exercise and water too.
 - **Adding food**, four ways:
-  - Search your recent foods, your own foods and a starter list of about 70 everyday staples.
+  - Search your recent foods, your own foods, a starter list of about 70 everyday staples, and 111 hawker dishes and kopitiam drinks (chicken rice, laksa, char kway teow, prata, kopi, teh and so on).
   - Search packaged products online, or look one up by barcode (camera scan on Chrome for Android, typed number everywhere else).
   - Quick add, when you only know a rough calorie number.
   - New food, typed in from a label. It's saved for next time.
@@ -31,7 +31,8 @@ These are estimates for healthy adults, not medical advice.
 ## Things to know
 
 - Packaged food data comes from [Open Food Facts](https://world.openfoodfacts.org), a free database filled in by volunteers. Check entries against the pack. It limits how often you can search, so the online search runs when you press the button, not as you type.
-- The starter list holds typical values per 100 g, rounded from USDA FoodData Central. It has no hawker or restaurant dishes. Add those under New food.
+- The starter list holds typical values per 100 g, rounded from USDA FoodData Central.
+- Hawker figures are for one standard serving and come from the Health Promotion Board. Contains information from Singapore Food Insights Database (SG FoodID) accessed on 4 December 2026 from Health Promotion Board which is made available under the terms found at https://pphtpc.hpb.gov.sg/web/sgfoodid. The information contained within this dataset is provided on an "as-is" basis. Real plates differ from stall to stall, so treat them as a guide. This app is not endorsed by HPB.
 - Units are metric only (kg, cm, g, ml).
 - Search terms and barcodes are sent to Open Food Facts. Your diary goes to your Supabase project and nowhere else.
 - If you edit on two devices at the same moment, the later save wins.
