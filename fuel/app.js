@@ -37,9 +37,10 @@ const one = (n) => (Math.round(n * 10) / 10).toLocaleString(undefined, { maximum
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 // ---------- state ----------
-const KEY = 'jf.state';
+const LEGACY_KEY = 'jf.state'; // diary from before accounts existed
 const blank = () => ({
   v: 1,
+  savedAt: 0,
   profile: null,
   goals: { kcal: 2000, p: 125, c: 225, f: 67, water: 2000 },
   foods: [],
@@ -48,17 +49,106 @@ const blank = () => ({
   weights: [],
 });
 let state = blank();
-let storageOk = true;
 
-function load() {
+// ---------- account and sync ----------
+// The diary lives in the signed-in person's row in Supabase. A copy is kept in
+// this browser so the app opens offline; it's removed on sign out.
+const cfg = window.FUEL_CONFIG || {};
+const sb = cfg.url && cfg.key && window.supabase ? window.supabase.createClient(cfg.url, cfg.key) : null;
+let user = null;
+let pulled = false; // true once we've seen the server copy, so we never overwrite it blind
+let pushTimer = 0;
+let pushing = null;
+let dirty = false;
+
+const cacheKey = () => `jf.state.${user.id}`;
+const readLocal = (key) => {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY));
-    if (raw && raw.v === 1) state = Object.assign(blank(), raw);
-  } catch { storageOk = false; }
-}
+    const raw = JSON.parse(localStorage.getItem(key));
+    return raw && raw.v === 1 ? Object.assign(blank(), raw) : null;
+  } catch { return null; }
+};
+const writeLocal = () => {
+  try { localStorage.setItem(cacheKey(), JSON.stringify(state)); } catch { /* storage blocked: the server copy still saves */ }
+};
+const setSync = (text) => { $('sync').textContent = text; };
+
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { storageOk = false; }
+  if (!user) return;
+  state.savedAt = Date.now();
+  writeLocal();
+  dirty = true;
+  setSync('Saving\u2026');
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(push, 800);
 }
+
+async function push() {
+  clearTimeout(pushTimer);
+  if (!user || !dirty) return;
+  if (pushing) { await pushing; return push(); }
+  if (!pulled && !(await pull())) { setSync('Offline. Changes are kept on this device.'); return; }
+  if (!user || !dirty) return;
+  dirty = false;
+  const uid0 = user.id;
+  pushing = sb.from('user_data').upsert({ user_id: uid0, state, updated_at: new Date().toISOString() });
+  const { error } = await pushing;
+  pushing = null;
+  if (!user || user.id !== uid0) return;
+  if (error) { dirty = true; setSync('Offline. Changes are kept on this device.'); } else if (!dirty) setSync('Saved to your account');
+}
+
+// Fetch the server copy and keep whichever side changed last.
+async function pull() {
+  const uid0 = user.id;
+  const { data, error } = await sb.from('user_data').select('state').eq('user_id', uid0).maybeSingle();
+  if (!user || user.id !== uid0) return false;
+  if (error) return false;
+  pulled = true;
+  const remote = data && data.state && data.state.v === 1 ? Object.assign(blank(), data.state) : null;
+  if (remote && remote.savedAt >= state.savedAt) {
+    state = remote; dirty = false; writeLocal(); render(); setSync('Saved to your account');
+  } else if (state.savedAt > 0) {
+    dirty = true;
+  } else setSync('');
+  return true;
+}
+
+async function enter(u) {
+  if (user && user.id === u.id) return;
+  user = u; pulled = false; dirty = false;
+  state = readLocal(cacheKey()) || blank();
+  $('auth').hidden = true; $('app').hidden = false;
+  $('acctEmail').textContent = u.email || '';
+  date = today();
+  show('diary');
+  setSync('Loading\u2026');
+  const ok = await pull();
+  if (!user || user.id !== u.id) return;
+  if (ok && state.savedAt === 0) {
+    // Brand new account: adopt a diary kept on this device before accounts existed.
+    const legacy = readLocal(LEGACY_KEY);
+    if (legacy) {
+      state = legacy;
+      try { localStorage.removeItem(LEGACY_KEY); } catch { /* ignore */ }
+      save(); render();
+    }
+  }
+  if (!ok) setSync('Offline. Showing what\u2019s saved on this device.');
+  else if (dirty) push();
+}
+
+function leave() {
+  if (user) { try { localStorage.removeItem(cacheKey()); } catch { /* ignore */ } }
+  clearTimeout(pushTimer);
+  user = null; state = blank(); dirty = false; pulled = false;
+  if (sheet.open) sheet.close();
+  $('app').hidden = true;
+  authMode('in');
+}
+
+window.addEventListener('online', () => { if (user) push(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && user) push(); });
 
 const dayOf = (k) => state.days[k] || { meals: {}, exercise: [], water: 0 };
 function editDay(k, fn) {
@@ -720,7 +810,6 @@ function renderMe() {
         onclick: () => { state.foods = state.foods.filter((x) => x !== f); save(); render(); },
       }))))
     : [el('li', { className: 'empty', textContent: 'Foods you create show up here. Add one from the diary under New food.' })]));
-  if (!storageOk) $('dataNote').textContent = 'This browser is blocking storage (private mode?), so nothing will be kept after you close the tab.';
 }
 
 function calcTargets(p, kg) {
@@ -781,7 +870,7 @@ $('importFile').addEventListener('change', async (ev) => {
   try {
     const data = JSON.parse(await file.text());
     if (!data || data.v !== 1 || typeof data.days !== 'object' || !Array.isArray(data.weights)) throw new Error('shape');
-    if (!window.confirm('Replace everything in this browser with the backup?')) return;
+    if (!window.confirm('Replace everything in your account with the backup?')) return;
     state = Object.assign(blank(), data);
     save(); render();
     $('dataNote').textContent = 'Backup restored.';
@@ -790,7 +879,7 @@ $('importFile').addEventListener('change', async (ev) => {
   }
 });
 $('resetBtn').addEventListener('click', () => {
-  if (!window.confirm('Erase your diary, weigh-ins, foods and targets from this browser? This can’t be undone.')) return;
+  if (!window.confirm('Erase your diary, weigh-ins, foods and targets? Your account stays. This can’t be undone.')) return;
   state = blank();
   save();
   $('profileForm').reset(); $('calcNote').textContent = ''; $('goalNote').textContent = '';
@@ -798,9 +887,100 @@ $('resetBtn').addEventListener('click', () => {
   render();
 });
 
+// ---------- sign in ----------
+let mode = 'in'; // in | up | forgot | newpass
+function authMode(m, note = '') {
+  mode = m;
+  $('auth').hidden = false;
+  $('authTitle').textContent = { in: 'Sign in', up: 'Create your account', forgot: 'Reset your password', newpass: 'Choose a new password' }[m];
+  $('authSubmit').textContent = { in: 'Sign in', up: 'Create account', forgot: 'Email me a reset link', newpass: 'Save password' }[m];
+  $('aEmailWrap').hidden = m === 'newpass';
+  $('aEmail').required = m !== 'newpass';
+  $('aPassWrap').hidden = m === 'forgot';
+  $('aPass').required = m !== 'forgot';
+  $('aPass').autocomplete = m === 'in' ? 'current-password' : 'new-password';
+  $('aPass').minLength = m === 'in' ? 1 : 8;
+  $('aPassLabel').textContent = m === 'in' ? 'Password' : 'Password (8 characters or more)';
+  $('toUp').hidden = m !== 'in'; $('toForgot').hidden = m !== 'in'; $('toIn').hidden = m === 'in' || m === 'newpass';
+  $('aPass').value = '';
+  $('authNote').textContent = note;
+}
+$('toUp').addEventListener('click', () => authMode('up'));
+$('toIn').addEventListener('click', () => authMode('in'));
+$('toForgot').addEventListener('click', () => authMode('forgot'));
+
+const here = () => location.origin + location.pathname;
+const plain = (error) => {
+  const m = (error && error.message) || '';
+  if (/invalid login/i.test(m)) return 'Wrong email or password.';
+  if (/not confirmed/i.test(m)) return 'Confirm your email first. The link is in the message we sent you.';
+  if (/rate limit|too many|only request this after/i.test(m)) return 'Too many tries. Wait a minute and try again.';
+  if (/fetch|network/i.test(m)) return 'Can\u2019t reach the server. Check your connection.';
+  return m || 'Something went wrong. Try again.';
+};
+
+$('authForm').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const email = $('aEmail').value.trim();
+  const password = $('aPass').value;
+  $('authSubmit').disabled = true;
+  $('authNote').textContent = 'One moment\u2026';
+  try {
+    if (mode === 'in') {
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      $('authNote').textContent = error ? plain(error) : '';
+    } else if (mode === 'up') {
+      const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: here() } });
+      if (error) $('authNote').textContent = plain(error);
+      else if (!data.session) authMode('in', `Almost there. Open the confirmation link sent to ${email}, then sign in here.`);
+      else $('authNote').textContent = '';
+    } else if (mode === 'forgot') {
+      const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: here() });
+      if (error) $('authNote').textContent = plain(error);
+      else authMode('in', `If ${email} has an account, a reset link is on its way.`);
+    } else {
+      const { data, error } = await sb.auth.updateUser({ password });
+      if (error) $('authNote').textContent = plain(error);
+      else { mode = 'in'; $('authNote').textContent = ''; enter(data.user); }
+    }
+  } catch (e) {
+    $('authNote').textContent = plain(e);
+  }
+  $('authSubmit').disabled = false;
+});
+
+$('signOut').addEventListener('click', async () => {
+  $('signOut').disabled = true;
+  if (dirty) await push();
+  $('signOut').disabled = false;
+  if (dirty && !window.confirm('Your latest changes haven\u2019t reached the server yet. Sign out anyway and lose them?')) return;
+  await sb.auth.signOut({ scope: 'local' });
+  leave();
+});
+
+$('deleteAcct').addEventListener('click', async () => {
+  if (!window.confirm('Delete your account and everything in it? This can\u2019t be undone.')) return;
+  const { error } = await sb.rpc('delete_account');
+  if (error) { $('acctNote').textContent = 'Couldn\u2019t delete the account. Check your connection and try again.'; return; }
+  await sb.auth.signOut({ scope: 'local' });
+  leave();
+  $('authNote').textContent = 'Your account and data have been deleted.';
+});
+
 // ---------- start ----------
-load();
-show('diary');
+if (!sb) {
+  $('auth').hidden = false;
+  $('authForm').hidden = true;
+  $('authNote').textContent = 'Accounts aren\u2019t connected yet. Fill in config.js.';
+} else {
+  // Supabase calls must not run inside this callback, so hand off with a timeout.
+  sb.auth.onAuthStateChange((event, session) => {
+    setTimeout(() => {
+      if (event === 'PASSWORD_RECOVERY') { $('app').hidden = true; authMode('newpass'); return; }
+      if (session && session.user) { if (mode !== 'newpass') enter(session.user); } else if (event === 'INITIAL_SESSION' || event === 'SIGNED_OUT') leave();
+    }, 0);
+  });
+}
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }

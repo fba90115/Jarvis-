@@ -1,6 +1,6 @@
 # Jarvis Fuel
 
-A food diary and weight tracker that runs in the browser. No build step, no account, no API key.
+A food diary and weight tracker that runs in the browser. Each person signs in with their own email and password, and only they can read their diary. No build step.
 
 ## What it does
 
@@ -12,8 +12,9 @@ A food diary and weight tracker that runs in the browser. No build step, no acco
   - New food, typed in from a label. It's saved for next time.
 - **Targets**: enter your sex, age, height, weight, goal weight, activity and pace. The app works out a daily calorie target and a macro split. You can overwrite any of the numbers.
 - **Progress**: weigh-ins on a chart with your goal line, change since you started, distance to goal, and calories eaten per day for the last 7 or 30 days.
-- **Backup**: export everything to a file and import it on another device.
-- Installable to a phone's home screen (PWA). The diary works offline.
+- **Accounts**: sign up, sign in, reset a forgotten password, delete your account. Your diary follows you to any device you sign in on.
+- **Backup**: export everything to a file, or import one.
+- Installable to a phone's home screen (PWA). The diary works offline and syncs when you're back online.
 
 ## How the numbers are worked out
 
@@ -32,8 +33,20 @@ These are estimates for healthy adults, not medical advice.
 - Packaged food data comes from [Open Food Facts](https://world.openfoodfacts.org), a free database filled in by volunteers. Check entries against the pack. It limits how often you can search, so the online search runs when you press the button, not as you type.
 - The starter list holds typical values per 100 g, rounded from USDA FoodData Central. It has no hawker or restaurant dishes. Add those under New food.
 - Units are metric only (kg, cm, g, ml).
-- Everything is stored in this browser's local storage. Clearing site data erases it, so export a backup now and then.
-- Search terms and barcodes are sent to Open Food Facts. Nothing else leaves the device.
+- Search terms and barcodes are sent to Open Food Facts. Your diary goes to your Supabase project and nowhere else.
+- If you edit on two devices at the same moment, the later save wins.
+
+## Accounts and privacy
+
+Accounts and diaries live in a [Supabase](https://supabase.com) project. Each account has one row in the `user_data` table, and row level security only lets a signed-in person read or change their own row. A copy is kept in the browser so the app opens offline. Signing out removes it.
+
+To connect a Supabase project:
+
+1. Run `supabase/schema.sql` in the project's SQL editor.
+2. Put the project URL and publishable key in `config.js`. Both are safe to publish.
+3. In Supabase, under Authentication, URL Configuration, set the Site URL to the address the app is hosted at. Confirmation and password reset emails link back there.
+
+Supabase's built-in email sender only sends a few messages an hour. For more than a handful of sign-ups, connect your own SMTP provider in the Supabase dashboard.
 
 ## Run it
 

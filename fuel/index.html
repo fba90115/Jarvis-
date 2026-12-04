@@ -12,6 +12,30 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <section id="auth" class="auth" hidden>
+    <img src="icon.svg" alt="" width="64" height="64">
+    <h1>Jarvis Fuel</h1>
+    <p class="muted">Food diary, calorie targets and weight tracking.</p>
+    <form id="authForm" class="card form">
+      <h2 id="authTitle">Sign in</h2>
+      <label id="aEmailWrap">Email
+        <input id="aEmail" type="email" autocomplete="email" required>
+      </label>
+      <label id="aPassWrap"><span id="aPassLabel">Password</span>
+        <input id="aPass" type="password" autocomplete="current-password" required>
+      </label>
+      <button type="submit" id="authSubmit" class="primary">Sign in</button>
+      <div class="row gap">
+        <button type="button" class="link" id="toUp">Create an account</button>
+        <button type="button" class="link" id="toForgot">Forgot password?</button>
+        <button type="button" class="link" id="toIn" hidden>Back to sign in</button>
+      </div>
+    </form>
+    <p id="authNote" class="hint" role="status"></p>
+    <p class="hint">Your diary is private. Only you can read it once you're signed in.</p>
+  </section>
+
+  <div id="app" hidden>
   <header class="top">
     <h1>Jarvis Fuel</h1>
     <span id="streak" class="chip" hidden></span>
@@ -211,8 +235,19 @@
       </div>
 
       <div class="card">
+        <h2>Account</h2>
+        <p>Signed in as <strong id="acctEmail"></strong></p>
+        <p id="sync" class="hint" role="status"></p>
+        <div class="row gap">
+          <button type="button" id="signOut" class="ghost">Sign out</button>
+          <button type="button" id="deleteAcct" class="ghost danger">Delete account</button>
+        </div>
+        <p id="acctNote" class="hint" role="status"></p>
+      </div>
+
+      <div class="card">
         <h2>Your data</h2>
-        <p class="hint">Everything is stored in this browser only. Export a backup now and then, and use it to move to another phone.</p>
+        <p class="hint">Your diary is saved to your account, so it follows you to any device you sign in on. Nobody else can read it.</p>
         <div class="row gap">
           <button type="button" id="exportBtn" class="ghost">Export backup</button>
           <label class="ghost filebtn">Import backup<input type="file" id="importFile" accept="application/json,.json" hidden></label>
@@ -222,6 +257,7 @@
       </div>
     </section>
   </main>
+  </div>
 
   <!-- ---------- Add / edit food ---------- -->
   <dialog id="sheet" aria-labelledby="sheetTitle">
@@ -334,6 +370,8 @@
     </form>
   </dialog>
 
+  <script src="vendor/supabase.js" defer></script>
+  <script src="config.js" defer></script>
   <script src="foods.js" defer></script>
   <script src="app.js" defer></script>
 </body>
