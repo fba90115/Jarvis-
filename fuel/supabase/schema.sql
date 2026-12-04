@@ -34,3 +34,19 @@ $$;
 
 revoke all on function public.delete_account() from public, anon;
 grant execute on function public.delete_account() to authenticated;
+
+-- Photo estimates. Only the photo-estimate function (service role) reads or
+-- writes these tables; signed-in users and anonymous visitors get no access.
+create table if not exists public.photo_access (
+  email text primary key check (email = lower(email)),
+  added_at timestamptz not null default now()
+);
+create table if not exists public.photo_usage (
+  user_id uuid not null references auth.users on delete cascade,
+  day date not null,
+  n integer not null default 0,
+  primary key (user_id, day)
+);
+alter table public.photo_access enable row level security;
+alter table public.photo_usage enable row level security;
+revoke all on public.photo_access, public.photo_usage from anon, authenticated;

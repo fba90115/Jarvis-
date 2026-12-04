@@ -283,6 +283,7 @@
       <div class="seg full" id="pickTabs" role="group" aria-label="Ways to add food">
         <button type="button" data-pane="search" aria-pressed="true">Search</button>
         <button type="button" data-pane="scan">Barcode</button>
+        <button type="button" data-pane="photo" id="photoTab" hidden>Photo</button>
         <button type="button" data-pane="quick">Quick add</button>
         <button type="button" data-pane="new">New food</button>
       </div>
@@ -306,6 +307,15 @@
           <button type="submit">Look up</button>
         </form>
         <p id="scanStatus" class="hint" role="status"></p>
+      </div>
+
+      <div id="pane-photo" class="pane" hidden>
+        <p class="hint">Take a photo of your plate and get an estimate you can correct before adding it.</p>
+        <label class="primary filebtn photobtn">Take or choose a photo<input type="file" id="photoFile" accept="image/*" hidden></label>
+        <img id="photoPreview" alt="Your photo" hidden>
+        <p id="photoStatus" class="hint" role="status"></p>
+        <ul id="photoItems" class="list"></ul>
+        <button type="button" id="photoAdd" class="primary" hidden>Add to diary</button>
       </div>
 
       <form id="pane-quick" class="pane form" hidden>

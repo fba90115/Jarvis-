@@ -32,6 +32,7 @@ These are estimates for healthy adults, not medical advice.
 
 - Packaged food data comes from [Open Food Facts](https://world.openfoodfacts.org), a free database filled in by volunteers. Check entries against the pack. It limits how often you can search, so the online search runs when you press the button, not as you type.
 - The starter list holds typical values per 100 g, rounded from USDA FoodData Central.
+- Photo estimates (optional, off by default): the `photo-estimate` Edge Function in `supabase/functions/` sends a resized photo to the Claude API and returns an estimate to correct before logging. It only works for emails listed in `public.photo_access`, up to 30 photos a day each, and needs an `ANTHROPIC_API_KEY` secret set on the Supabase project. The photo isn't stored.
 - Hawker figures are for one standard serving and come from the Health Promotion Board. Contains information from Singapore Food Insights Database (SG FoodID) accessed on 4 December 2026 from Health Promotion Board which is made available under the terms found at https://pphtpc.hpb.gov.sg/web/sgfoodid. The information contained within this dataset is provided on an "as-is" basis. Real plates differ from stall to stall, so treat them as a guide. This app is not endorsed by HPB.
 - Units are metric only (kg, cm, g, ml).
 - Search terms and barcodes are sent to Open Food Facts. Your diary goes to your Supabase project and nowhere else.

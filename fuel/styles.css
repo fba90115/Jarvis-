@@ -216,3 +216,11 @@ a { color: var(--a); }
 .doc h1 { font-size: 1.5rem; }
 .doc h2 { margin-top: 12px; }
 .doc ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+
+/* photo estimate */
+.photobtn { justify-content: center; background: var(--a); border-color: var(--a); color: #fff; font-weight: 600; }
+@media (prefers-color-scheme: dark) { .photobtn { color: #0b1120; } }
+#photoPreview { width: 100%; max-height: 32dvh; object-fit: cover; border-radius: 12px; }
+.photo-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
+.photo-row input[type="checkbox"] { width: 22px; min-height: 22px; height: 22px; flex: none; padding: 0; }
+.photo-qty { width: 72px; flex: none; }

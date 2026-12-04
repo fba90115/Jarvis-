@@ -123,6 +123,7 @@ async function enter(u) {
   date = today();
   show('diary');
   setSync('Loading\u2026');
+  checkPhotoAccess();
   const ok = await pull();
   if (!user || user.id !== u.id) return;
   if (ok && state.savedAt === 0) {
@@ -142,6 +143,7 @@ function leave() {
   if (user) { try { localStorage.removeItem(cacheKey()); } catch { /* ignore */ } }
   clearTimeout(pushTimer);
   user = null; state = blank(); dirty = false; pulled = false;
+  $('photoTab').hidden = true; resetPhoto();
   if (sheet.open) sheet.close();
   $('app').hidden = true;
   authMode('in');
@@ -363,9 +365,10 @@ $('sheetBack').addEventListener('click', showPick);
 sheet.addEventListener('close', stopCamera);
 sheet.addEventListener('click', (e) => { if (e.target === sheet) closeSheet(); });
 
+const PANES = ['search', 'scan', 'photo', 'quick', 'new'];
 function setPane(name) {
   document.querySelectorAll('#pickTabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.pane === name)));
-  for (const p of ['search', 'scan', 'quick', 'new']) $(`pane-${p}`).hidden = p !== name;
+  for (const p of PANES) $(`pane-${p}`).hidden = p !== name;
   if (name !== 'scan') stopCamera();
   if (name === 'scan') {
     $('camBtn').hidden = !('BarcodeDetector' in window && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
@@ -503,6 +506,120 @@ async function lookupCode(code) {
   }
 }
 
+// photo estimate (only shown for accounts the server has switched it on for)
+let photoRows = [];
+async function photoCall(body) {
+  const { data } = await sb.auth.getSession();
+  const token = data && data.session ? data.session.access_token : '';
+  const res = await fetch(`${cfg.url}/functions/v1/photo-estimate`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: cfg.key, Authorization: `Bearer ${token}` },
+    body: JSON.stringify(body),
+  });
+  let json = {};
+  try { json = await res.json(); } catch { /* ignore */ }
+  return { ok: res.ok, json };
+}
+async function checkPhotoAccess() {
+  $('photoTab').hidden = true;
+  if (!sb || !user) return;
+  const uid0 = user.id;
+  try {
+    const { ok, json } = await photoCall({ check: true });
+    if (user && user.id === uid0) $('photoTab').hidden = !(ok && json.allowed);
+  } catch { /* offline: leave it hidden */ }
+}
+function shrinkPhoto(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const scale = Math.min(1, 1092 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * scale); c.height = Math.round(img.naturalHeight * scale);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg', 0.82));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('image')); };
+    img.src = url;
+  });
+}
+function resetPhoto() {
+  photoRows = [];
+  $('photoItems').replaceChildren(); $('photoAdd').hidden = true;
+  $('photoPreview').hidden = true; $('photoPreview').removeAttribute('src');
+  $('photoStatus').textContent = ''; $('photoFile').value = '';
+}
+function photoFood(it) {
+  const known = it.match && HAWKER_FOODS.find((h) => h.name === it.match);
+  if (known) return { food: known, qty: it.servings > 0 ? Math.round(it.servings * 4) / 4 : 1 };
+  const clean = (n) => (Number.isFinite(n) && n > 0 ? Math.round(n * 10) / 10 : 0);
+  return {
+    food: {
+      name: String(it.name || 'Food').slice(0, 80), brand: '',
+      kcal: Math.round(clean(it.kcal)), p: clean(it.p), c: clean(it.c), f: clean(it.f),
+      baseLabel: String(it.portion || '1 serving').slice(0, 60), baseG: null, servings: [], src: 'photo',
+    },
+    qty: 1,
+  };
+}
+function renderPhotoRows() {
+  $('photoItems').replaceChildren(...photoRows.map((r) => {
+    const kcal = el('span', { className: 'item-kcal', textContent: int(r.food.kcal * r.qty) });
+    const qty = el('input', { type: 'number', min: '0', step: '0.25', value: String(r.qty), className: 'photo-qty', ariaLabel: `Servings of ${r.food.name}` });
+    qty.addEventListener('input', () => { r.qty = Math.max(0, num(qty.value)); kcal.textContent = int(r.food.kcal * r.qty); });
+    const use = el('input', { type: 'checkbox', checked: r.use, ariaLabel: `Include ${r.food.name}` });
+    use.addEventListener('change', () => { r.use = use.checked; });
+    return el('li', { className: 'photo-row' }, use,
+      el('span', { className: 'item-main' },
+        el('span', { className: 'item-name', textContent: r.food.name }),
+        el('span', { className: 'muted small', textContent: `${r.food.baseLabel}${r.food.src === 'hpb' ? ' · Hawker list' : ' · Estimate'}` })),
+      qty, kcal);
+  }));
+  $('photoAdd').hidden = !photoRows.length;
+}
+const PHOTO_ERRORS = {
+  signin: 'Please sign in again.',
+  not_enabled: 'Photo estimates aren’t switched on for this account.',
+  not_configured: 'Photo estimates aren’t set up yet: the AI key is missing on the server.',
+  bad_key: 'The AI key on the server was rejected. Check it in the Supabase settings.',
+  busy: 'The AI service is busy. Try again in a minute.',
+  daily_cap: 'You’ve reached today’s photo limit. Try again tomorrow.',
+  no_estimate: 'No estimate came back for that photo. Try another angle.',
+  bad_image: 'That photo couldn’t be read. Try another one.',
+};
+$('photoFile').addEventListener('change', async () => {
+  const file = $('photoFile').files[0];
+  if (!file) return;
+  $('photoItems').replaceChildren(); $('photoAdd').hidden = true; photoRows = [];
+  $('photoStatus').textContent = 'Looking at your photo… this can take up to a minute.';
+  try {
+    const dataUrl = await shrinkPhoto(file);
+    $('photoPreview').src = dataUrl; $('photoPreview').hidden = false;
+    const { ok, json } = await photoCall({
+      image: dataUrl.slice(dataUrl.indexOf(',') + 1),
+      dishes: HAWKER_FOODS.map((h) => `${h.name} | ${h.baseLabel}`),
+    });
+    if (!ok) { $('photoStatus').textContent = PHOTO_ERRORS[json.error] || 'Something went wrong. Try again.'; return; }
+    photoRows = (json.items || []).slice(0, 20).map((it) => ({ ...photoFood(it), use: true }));
+    renderPhotoRows();
+    const left = Number.isFinite(json.left) ? ` ${json.left} photo${json.left === 1 ? '' : 's'} left today.` : '';
+    $('photoStatus').textContent = (photoRows.length
+      ? `${json.note || ''} Check the amounts, then add.` : (json.note || 'No food found in that photo.')).trim() + left;
+  } catch {
+    $('photoStatus').textContent = navigator.onLine ? 'That photo couldn’t be read. Try another one.' : 'You’re offline. Photo estimates need a connection.';
+  } finally { $('photoFile').value = ''; }
+});
+$('photoAdd').addEventListener('click', () => {
+  const rows = photoRows.filter((r) => r.use && r.qty > 0);
+  if (!rows.length) { $('photoStatus').textContent = 'Tick at least one item to add.'; return; }
+  editDay(date, (d) => {
+    for (const r of rows) (d.meals[sheetMeal] ||= []).push({ id: uid(), food: r.food, label: r.food.baseLabel, factor: 1, qty: r.qty });
+  });
+  resetPhoto(); closeSheet(); render();
+});
+
 // quick add
 $('pane-quick').addEventListener('submit', (ev) => {
   ev.preventDefault();
@@ -557,6 +674,7 @@ function openDetail(food, meal, entry) {
   $('dSource').textContent = {
     off: 'From Open Food Facts. Check it against the pack.',
     starter: 'Typical values for this food. Brands and cooking methods vary.',
+    photo: 'Estimated from your photo. Treat it as a rough guide.',
     hpb: 'Health Promotion Board figure (SG FoodID) for one standard serving. Stalls and portions vary.',
   }[food.src] || '';
   renderDetailNutri();
