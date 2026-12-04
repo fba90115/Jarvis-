@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Jarvis Fuel</title>
+  <meta name="description" content="Food diary, calorie and macro targets, and weight tracking.">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <h1>Jarvis Fuel</h1>
+    <span id="streak" class="chip" hidden></span>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-view="diary" aria-selected="true">Diary</button>
+    <button role="tab" data-view="progress" aria-selected="false">Progress</button>
+    <button role="tab" data-view="me" aria-selected="false">Me</button>
+  </nav>
+
+  <main>
+    <!-- ---------- Diary ---------- -->
+    <section id="view-diary" class="view">
+      <div class="datebar">
+        <button id="prevDay" type="button" class="ghost" aria-label="Previous day">&#8249;</button>
+        <label class="datepick">
+          <span id="dateLabel"></span>
+          <input type="date" id="datePick" aria-label="Pick a date">
+        </label>
+        <button id="nextDay" type="button" class="ghost" aria-label="Next day">&#8250;</button>
+      </div>
+
+      <p id="setupNudge" class="notice" hidden>
+        You're on a default 2,000 kcal target. <button type="button" class="link" id="goSetup">Set your own</button>
+      </p>
+
+      <div class="card summary">
+        <div class="ring-wrap">
+          <svg class="ring" viewBox="0 0 120 120" role="img" aria-labelledby="ringTitle">
+            <title id="ringTitle">Calories eaten against target</title>
+            <circle class="ring-track" cx="60" cy="60" r="50"/>
+            <circle id="ringArc" class="ring-arc" cx="60" cy="60" r="50" transform="rotate(-90 60 60)"/>
+          </svg>
+          <div class="ring-text">
+            <strong id="remaining">0</strong>
+            <span id="remainingLabel">kcal left</span>
+          </div>
+        </div>
+        <dl class="sums">
+          <div><dt>Target</dt><dd id="sumGoal">0</dd></div>
+          <div><dt>Food</dt><dd id="sumFood">0</dd></div>
+          <div><dt>Exercise</dt><dd id="sumEx">0</dd></div>
+        </dl>
+      </div>
+
+      <div class="card macros" id="macros"></div>
+
+      <div id="meals"></div>
+
+      <div class="card">
+        <div class="row head">
+          <h2>Exercise</h2>
+          <span id="exTotal" class="muted"></span>
+        </div>
+        <ul id="exList" class="list"></ul>
+        <form id="exForm" class="inline-form">
+          <select id="exType" aria-label="Activity"></select>
+          <input id="exName" type="text" placeholder="Activity name" aria-label="Activity name" hidden>
+          <input id="exMin" type="number" inputmode="numeric" min="1" max="1440" placeholder="min" aria-label="Minutes">
+          <input id="exKcal" type="number" inputmode="numeric" min="1" max="20000" placeholder="kcal" aria-label="Calories burned" required>
+          <button type="submit">Add</button>
+        </form>
+        <p class="hint" id="exHint">Pick an activity and minutes for an estimate, or type the calories yourself.</p>
+      </div>
+
+      <div class="card">
+        <div class="row head">
+          <h2>Water</h2>
+          <span id="waterTotal" class="muted"></span>
+        </div>
+        <div class="meter" aria-hidden="true"><span id="waterBar"></span></div>
+        <div class="row gap">
+          <button type="button" class="ghost" data-water="250">+ 250 ml</button>
+          <button type="button" class="ghost" data-water="500">+ 500 ml</button>
+          <button type="button" class="ghost" data-water="-250">&minus; 250 ml</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- Progress ---------- -->
+    <section id="view-progress" class="view" hidden>
+      <div class="tiles" id="tiles"></div>
+
+      <div class="card">
+        <div class="row head">
+          <h2>Weight</h2>
+          <div class="seg" id="wRange" role="group" aria-label="Weight chart range">
+            <button type="button" data-days="30">30 days</button>
+            <button type="button" data-days="90" aria-pressed="true">90 days</button>
+            <button type="button" data-days="0">All</button>
+          </div>
+        </div>
+        <div id="weightChart" class="chart"></div>
+        <form id="weightForm" class="inline-form">
+          <input id="wDate" type="date" aria-label="Weigh-in date" required>
+          <input id="wKg" type="number" inputmode="decimal" step="0.1" min="20" max="400" placeholder="kg" aria-label="Weight in kg" required>
+          <button type="submit">Log weight</button>
+        </form>
+        <details>
+          <summary>All weigh-ins</summary>
+          <table class="table" id="weightTable"></table>
+        </details>
+      </div>
+
+      <div class="card">
+        <div class="row head">
+          <h2>Calories eaten</h2>
+          <div class="seg" id="cRange" role="group" aria-label="Calorie chart range">
+            <button type="button" data-days="7" aria-pressed="true">7 days</button>
+            <button type="button" data-days="30">30 days</button>
+          </div>
+        </div>
+        <div id="kcalChart" class="chart"></div>
+        <details>
+          <summary>Daily totals</summary>
+          <table class="table" id="kcalTable"></table>
+        </details>
+      </div>
+    </section>
+
+    <!-- ---------- Me ---------- -->
+    <section id="view-me" class="view" hidden>
+      <form id="profileForm" class="card form">
+        <h2>About you</h2>
+        <p class="hint">Used to estimate how many calories you burn in a day (Mifflin-St Jeor equation). It's an estimate, not medical advice.</p>
+        <div class="grid">
+          <label>Sex
+            <select id="pSex" required>
+              <option value="m">Male</option>
+              <option value="f">Female</option>
+            </select>
+          </label>
+          <label>Age
+            <input id="pAge" type="number" inputmode="numeric" min="14" max="100" required>
+          </label>
+          <label>Height (cm)
+            <input id="pHeight" type="number" inputmode="decimal" min="100" max="250" step="0.5" required>
+          </label>
+          <label>Current weight (kg)
+            <input id="pWeight" type="number" inputmode="decimal" min="20" max="400" step="0.1" required>
+          </label>
+          <label>Goal weight (kg)
+            <input id="pGoalW" type="number" inputmode="decimal" min="20" max="400" step="0.1" required>
+          </label>
+          <label>Activity
+            <select id="pActivity" required>
+              <option value="1.2">Mostly sitting</option>
+              <option value="1.375">Lightly active (1 to 3 workouts a week)</option>
+              <option value="1.55">Active (3 to 5 workouts a week)</option>
+              <option value="1.725">Very active (6 to 7 workouts a week)</option>
+            </select>
+          </label>
+          <label class="wide">Pace
+            <select id="pPace" required>
+              <option value="-1">Lose 1 kg a week</option>
+              <option value="-0.75">Lose 0.75 kg a week</option>
+              <option value="-0.5" selected>Lose 0.5 kg a week</option>
+              <option value="-0.25">Lose 0.25 kg a week</option>
+              <option value="0">Maintain</option>
+              <option value="0.25">Gain 0.25 kg a week</option>
+              <option value="0.5">Gain 0.5 kg a week</option>
+            </select>
+          </label>
+        </div>
+        <button type="submit" class="primary">Calculate my targets</button>
+        <p id="calcNote" class="hint" role="status"></p>
+      </form>
+
+      <form id="goalForm" class="card form">
+        <h2>Daily targets</h2>
+        <p class="hint">Filled in by the calculator above. Change any of them by hand if you've been given different numbers.</p>
+        <div class="grid">
+          <label>Calories (kcal)
+            <input id="gKcal" type="number" inputmode="numeric" min="800" max="8000" required>
+          </label>
+          <label>Protein (g)
+            <input id="gP" type="number" inputmode="numeric" min="0" max="600" required>
+          </label>
+          <label>Carbs (g)
+            <input id="gC" type="number" inputmode="numeric" min="0" max="1200" required>
+          </label>
+          <label>Fat (g)
+            <input id="gF" type="number" inputmode="numeric" min="0" max="500" required>
+          </label>
+          <label>Water (ml)
+            <input id="gWater" type="number" inputmode="numeric" min="250" max="10000" step="50" required>
+          </label>
+        </div>
+        <button type="submit">Save targets</button>
+        <p id="goalNote" class="hint" role="status"></p>
+      </form>
+
+      <div class="card">
+        <div class="row head"><h2>My foods</h2><span class="muted" id="myFoodsCount"></span></div>
+        <ul id="myFoods" class="list"></ul>
+      </div>
+
+      <div class="card">
+        <h2>Your data</h2>
+        <p class="hint">Everything is stored in this browser only. Export a backup now and then, and use it to move to another phone.</p>
+        <div class="row gap">
+          <button type="button" id="exportBtn" class="ghost">Export backup</button>
+          <label class="ghost filebtn">Import backup<input type="file" id="importFile" accept="application/json,.json" hidden></label>
+          <button type="button" id="resetBtn" class="ghost danger">Erase everything</button>
+        </div>
+        <p id="dataNote" class="hint" role="status"></p>
+      </div>
+    </section>
+  </main>
+
+  <!-- ---------- Add / edit food ---------- -->
+  <dialog id="sheet" aria-labelledby="sheetTitle">
+    <div class="sheet-head">
+      <button type="button" id="sheetBack" class="ghost" hidden>&#8249; Back</button>
+      <h2 id="sheetTitle">Add food</h2>
+      <button type="button" id="sheetClose" class="ghost" aria-label="Close">&#10005;</button>
+    </div>
+
+    <div id="pick">
+      <div class="seg full" id="pickTabs" role="group" aria-label="Ways to add food">
+        <button type="button" data-pane="search" aria-pressed="true">Search</button>
+        <button type="button" data-pane="scan">Barcode</button>
+        <button type="button" data-pane="quick">Quick add</button>
+        <button type="button" data-pane="new">New food</button>
+      </div>
+
+      <div id="pane-search" class="pane">
+        <form id="searchForm" class="inline-form">
+          <input id="q" type="search" placeholder="Search foods" aria-label="Search foods" autocomplete="off">
+          <button type="submit">Search online</button>
+        </form>
+        <p id="searchStatus" class="hint" role="status"></p>
+        <ul id="results" class="list results"></ul>
+      </div>
+
+      <div id="pane-scan" class="pane" hidden>
+        <video id="cam" playsinline muted hidden></video>
+        <div class="row gap">
+          <button type="button" id="camBtn" class="primary" hidden>Scan with camera</button>
+        </div>
+        <form id="codeForm" class="inline-form">
+          <input id="code" type="text" inputmode="numeric" pattern="[0-9]{6,14}" placeholder="Type the barcode number" aria-label="Barcode number" required>
+          <button type="submit">Look up</button>
+        </form>
+        <p id="scanStatus" class="hint" role="status"></p>
+      </div>
+
+      <form id="pane-quick" class="pane form" hidden>
+        <p class="hint">Log calories without picking a food. Good for eating out when you only know a rough number.</p>
+        <div class="grid">
+          <label class="wide">Label
+            <input id="qaName" type="text" maxlength="60" placeholder="Quick add">
+          </label>
+          <label>Calories (kcal)
+            <input id="qaKcal" type="number" inputmode="numeric" min="1" max="10000" required>
+          </label>
+          <label>Protein (g)
+            <input id="qaP" type="number" inputmode="decimal" min="0" max="1000" step="0.1">
+          </label>
+          <label>Carbs (g)
+            <input id="qaC" type="number" inputmode="decimal" min="0" max="1000" step="0.1">
+          </label>
+          <label>Fat (g)
+            <input id="qaF" type="number" inputmode="decimal" min="0" max="1000" step="0.1">
+          </label>
+        </div>
+        <button type="submit" class="primary">Add to diary</button>
+      </form>
+
+      <form id="pane-new" class="pane form" hidden>
+        <p class="hint">Copy the numbers from a label or a menu. It's saved to My foods for next time.</p>
+        <div class="grid">
+          <label class="wide">Name
+            <input id="nfName" type="text" maxlength="80" required>
+          </label>
+          <label>Serving
+            <input id="nfServing" type="text" maxlength="40" placeholder="1 plate" required>
+          </label>
+          <label>Serving weight (g, optional)
+            <input id="nfGrams" type="number" inputmode="decimal" min="1" max="5000" step="0.1">
+          </label>
+          <label>Calories (kcal)
+            <input id="nfKcal" type="number" inputmode="decimal" min="0" max="10000" step="0.1" required>
+          </label>
+          <label>Protein (g)
+            <input id="nfP" type="number" inputmode="decimal" min="0" max="1000" step="0.1" required>
+          </label>
+          <label>Carbs (g)
+            <input id="nfC" type="number" inputmode="decimal" min="0" max="1000" step="0.1" required>
+          </label>
+          <label>Fat (g)
+            <input id="nfF" type="number" inputmode="decimal" min="0" max="1000" step="0.1" required>
+          </label>
+        </div>
+        <button type="submit" class="primary">Save food</button>
+      </form>
+    </div>
+
+    <form id="detail" class="form" hidden>
+      <p id="dName" class="big"></p>
+      <p id="dBrand" class="muted"></p>
+      <div class="grid">
+        <label>Amount
+          <input id="dQty" type="number" inputmode="decimal" min="0.01" max="10000" step="any" required>
+        </label>
+        <label>Unit
+          <select id="dUnit"></select>
+        </label>
+        <label class="wide">Meal
+          <select id="dMeal"></select>
+        </label>
+      </div>
+      <dl class="sums four" id="dNutri"></dl>
+      <p id="dSource" class="hint"></p>
+      <div class="row gap">
+        <button type="submit" class="primary" id="dSave">Add to diary</button>
+        <button type="button" class="ghost danger" id="dDelete" hidden>Remove</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="foods.js" defer></script>
+  <script src="app.js" defer></script>
+</body>
+</html>

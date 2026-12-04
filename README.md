@@ -34,3 +34,7 @@ python3 -m http.server 8000
 ```
 
 To put it online, host the folder as a static site (GitHub Pages, Vercel, Netlify). There is nothing to build.
+
+## Also in this repo
+
+[Jarvis Fuel](fuel/) is a separate app in the `fuel/` folder: a food diary, calorie and macro targets, and weight tracking. Hosted alongside the translator, it lives at `/fuel/`.
