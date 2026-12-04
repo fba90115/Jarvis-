@@ -1,4 +1,4 @@
-# Jarvis Fuel
+# Fitness Pro
 
 A food diary and weight tracker that runs in the browser. Each person signs in with their own email and password, and only they can read their diary. No build step.
 

@@ -1,5 +1,5 @@
 // Caches the app shell so the diary opens offline. Online food search still needs a connection.
-const CACHE = 'jarvis-fuel-v2';
+const CACHE = 'fitness-pro-v3';
 const SHELL = ['./', 'index.html', 'styles.css', 'vendor/supabase.js', 'config.js', 'foods.js', 'app.js', 'icon.svg', 'manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {

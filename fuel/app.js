@@ -860,7 +860,7 @@ $('goalForm').addEventListener('submit', (ev) => {
 // data
 $('exportBtn').addEventListener('click', () => {
   const url = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }));
-  el('a', { href: url, download: `jarvis-fuel-${today()}.json` }).click();
+  el('a', { href: url, download: `fitness-pro-${today()}.json` }).click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 $('importFile').addEventListener('change', async (ev) => {
@@ -875,7 +875,7 @@ $('importFile').addEventListener('change', async (ev) => {
     save(); render();
     $('dataNote').textContent = 'Backup restored.';
   } catch {
-    $('dataNote').textContent = 'That file isn’t a Jarvis Fuel backup.';
+    $('dataNote').textContent = 'That file isn’t a Fitness Pro backup.';
   }
 });
 $('resetBtn').addEventListener('click', () => {

@@ -1,4 +1,4 @@
--- Jarvis Fuel: one row per account, holding that person's whole diary as JSON.
+-- Fitness Pro: one row per account, holding that person's whole diary as JSON.
 -- Row level security means a signed-in user can only ever touch their own row.
 
 create table if not exists public.user_data (
