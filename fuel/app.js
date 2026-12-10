@@ -124,6 +124,7 @@ async function enter(u) {
   show('diary');
   setSync('Loading\u2026');
   checkPhotoAccess();
+  loadShare();
   const ok = await pull();
   if (!user || user.id !== u.id) return;
   if (ok && state.savedAt === 0) {
@@ -144,6 +145,7 @@ function leave() {
   clearTimeout(pushTimer);
   user = null; state = blank(); dirty = false; pulled = false;
   $('photoTab').hidden = true; resetPhoto();
+  shareToken = null; renderShare();
   if (sheet.open) sheet.close();
   $('app').hidden = true;
   authMode('in');
@@ -1075,6 +1077,49 @@ $('signOut').addEventListener('click', async () => {
   if (dirty && !window.confirm('Your latest changes haven\u2019t reached the server yet. Sign out anyway and lose them?')) return;
   await sb.auth.signOut({ scope: 'local' });
   leave();
+});
+
+// ---------- share link ----------
+// One secret view-only link per account. The token sits after the # so it
+// never reaches the web host's logs.
+let shareToken = null;
+const shareLink = () => `${new URL('share.html', location.href).href}#${shareToken}`;
+function renderShare(note = '') {
+  const on = Boolean(shareToken);
+  $('shareUrl').hidden = !on; $('shareCopy').hidden = !on; $('shareOff').hidden = !on;
+  $('shareMake').hidden = on;
+  $('shareUrl').value = on ? shareLink() : '';
+  $('shareNote').textContent = note;
+}
+async function loadShare() {
+  shareToken = null; renderShare();
+  const uid0 = user.id;
+  const { data, error } = await sb.from('share_links').select('token').eq('user_id', uid0).maybeSingle();
+  if (!user || user.id !== uid0 || error) return;
+  shareToken = data ? data.token : null;
+  renderShare();
+}
+$('shareMake').addEventListener('click', async () => {
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  const token = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_');
+  $('shareMake').disabled = true;
+  if (dirty) await push();
+  const { error } = await sb.from('share_links').insert({ token });
+  $('shareMake').disabled = false;
+  if (error) { renderShare('Couldn\u2019t create the link. Check your connection and try again.'); return; }
+  shareToken = token;
+  renderShare('Link created. Send it to your trainer.');
+});
+$('shareCopy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(shareLink()); renderShare('Copied.'); }
+  catch { $('shareUrl').select(); renderShare('Press and hold the link above to copy it.'); }
+});
+$('shareOff').addEventListener('click', async () => {
+  if (!window.confirm('Turn off the link? Anyone who has it will stop seeing your diary.')) return;
+  const { error } = await sb.from('share_links').delete().eq('user_id', user.id);
+  if (error) { renderShare('Couldn\u2019t turn it off. Check your connection and try again.'); return; }
+  shareToken = null;
+  renderShare('Link turned off.');
 });
 
 $('deleteAcct').addEventListener('click', async () => {

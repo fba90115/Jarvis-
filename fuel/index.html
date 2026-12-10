@@ -252,8 +252,20 @@
       </div>
 
       <div class="card">
+        <h2>Share with your trainer</h2>
+        <p class="hint">Make a private link that shows your meals, exercise, water and weight. Whoever has the link can look but can't change anything, and they don't need an account. Turn it off whenever you like.</p>
+        <input id="shareUrl" type="text" readonly hidden aria-label="Your share link">
+        <div class="row gap">
+          <button type="button" id="shareMake">Create link</button>
+          <button type="button" id="shareCopy" hidden>Copy link</button>
+          <button type="button" id="shareOff" class="ghost danger" hidden>Turn off link</button>
+        </div>
+        <p id="shareNote" class="hint" role="status"></p>
+      </div>
+
+      <div class="card">
         <h2>Your data</h2>
-        <p class="hint">Your diary is saved to your account, so it follows you to any device you sign in on. Nobody else can read it.</p>
+        <p class="hint">Your diary is saved to your account, so it follows you to any device you sign in on. Nobody else can read it unless you share a link above.</p>
         <div class="row gap">
           <button type="button" id="exportBtn" class="ghost">Export backup</button>
           <label class="ghost filebtn">Import backup<input type="file" id="importFile" accept="application/json,.json" hidden></label>

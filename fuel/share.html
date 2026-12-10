@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Shared diary · Fitness Pro</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="doc share">
+    <h1>Shared diary</h1>
+    <p class="muted" id="shStatus" role="status">Loading…</p>
+    <div id="shBody" hidden>
+      <div class="card">
+        <h2>Last 7 days</h2>
+        <div class="sh-stats" id="shStats"></div>
+      </div>
+      <div class="card" id="shWeightCard" hidden>
+        <h2>Weight</h2>
+        <table class="table" id="shWeights"></table>
+      </div>
+      <div id="shDays" class="sh-days"></div>
+      <button type="button" id="shMore" class="ghost" hidden>Show earlier days</button>
+      <p class="hint">View only. Calorie and nutrition figures are estimates. Shared from Fitness Pro.</p>
+    </div>
+  </main>
+  <script src="config.js"></script>
+  <script src="share.js"></script>
+</body>
+</html>
