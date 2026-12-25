@@ -7,6 +7,7 @@
 
 const $ = s => document.querySelector(s);
 const KINDS = SP_KINDS, LAYERS = SP_LAYERS;
+const LS_STAGES = 'stageplanner.stages.v1';
 const LS_CUR = 'stageplanner.current.v1', LS_PLANS = 'stageplanner.plans.v1', LS_SET = 'stageplanner.settings.v1';
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const R = n => Math.round(n * 1000) / 1000;
@@ -57,7 +58,12 @@ function fixDoc(d) {
   d = Object.assign(b, d || {});
   d.custom = Object.assign({ front: 14, rear: 14, depth: 10, bow: 0 }, d.custom);
   LAYERS.forEach(l => { if (!d.layers[l.id]) d.layers[l.id] = { v: true, l: false }; });
-  if (d.venue !== 'custom' && !SP_VENUES.some(v => v.id === d.venue)) d.venue = 'custom';
+  if (d.venue !== 'custom' && !SP_VENUES.some(v => v.id === d.venue)) {
+    // a stage the user entered: it travels inside the plan, so adopt it if this browser lacks it
+    const vd = d.venueData;
+    if (vd && vd.id === d.venue && vd.front > 0 && vd.depth > 0) { if (!myStages.some(m => m.id === vd.id)) { myStages.push(clone(vd)); saveStages(); } }
+    else if (!myStages.some(m => m.id === d.venue)) d.venue = 'custom';
+  }
   d.ents = (Array.isArray(d.ents) ? d.ents : []).filter(e => e && e.t && e.id);
   return d;
 }
@@ -68,10 +74,15 @@ const visible = e => doc.layers[layerOf(e)].v;
 const locked = e => doc.layers[layerOf(e)].l;
 
 /* ---------- stage ---------- */
+let myStages = [];
+function loadStages() { try { const a = JSON.parse(localStorage.getItem(LS_STAGES) || '[]'); myStages = Array.isArray(a) ? a.filter(m => m && m.id && m.front > 0 && m.depth > 0) : []; } catch (e) { myStages = []; } }
+function saveStages() { try { localStorage.setItem(LS_STAGES, JSON.stringify(myStages)); } catch (e) { /* the stage still travels inside the plan */ } }
+const isMine = id => /^my-/.test(id);
 function venueOf() {
-  if (doc.venue === 'custom') return Object.assign({ id: 'custom', name: 'Custom stage' }, doc.custom);
-  return SP_VENUES.find(v => v.id === doc.venue);
+  if (doc.venue !== 'custom') { const v = SP_VENUES.find(v => v.id === doc.venue) || myStages.find(m => m.id === doc.venue) || (doc.venueData && doc.venueData.id === doc.venue ? doc.venueData : null); if (v) return v; }
+  return Object.assign({ id: 'custom', name: 'Custom stage' }, doc.custom);
 }
+function stageSize(v) { return v.basis || (v.curve ? `Semi-circular, ${v.front} m wide at the front, ${v.depth} m deep` : Math.abs(v.rear - v.front) > 0.005 ? `${v.front} m front, ${v.rear} m rear, ${v.depth} m deep` : `${v.front} m wide, ${v.depth} m deep`); }
 function stageOutline(v) {
   const f = v.front / 2, r = v.rear / 2, D = v.depth, xo = v.xoff || 0, pts = [];
   if (v.curve === 'halfEllipse') {
@@ -850,10 +861,20 @@ $('#props').addEventListener('click', ev => {
 });
 function venuePanel() {
   const v = venueOf(), el = $('#venueInfo'); let h = '';
-  if (doc.venue === 'custom') {
+  if (v.id === 'custom') {
     const c = doc.custom;
-    h += '<p class="muted">Your own stage. All sizes in metres.</p>';
+    h += '<p class="muted">A quick stage for this plan only. All sizes in metres.</p>';
     h += field('Front width', `<input type="number" id="v_front" data-v="front" value="${c.front}" step="0.1" min="1">`) + field('Rear width', `<input type="number" id="v_rear" data-v="rear" value="${c.rear}" step="0.1" min="1">`) + field('Depth', `<input type="number" id="v_depth" data-v="depth" value="${c.depth}" step="0.1" min="1">`) + field('Front curve', `<input type="number" id="v_bow" data-v="bow" value="${c.bow}" step="0.1" min="0" title="How far the front edge bulges towards the audience at the centre">`);
+    h += '<div class="btnrow"><button data-vact="saveas">Save as a named stage</button></div>';
+  } else if (isMine(v.id)) {
+    const facts = [['Downstage width', v.front + ' m'], ['Upstage width', v.curve ? 'Curved back' : v.rear + ' m'], ['Depth', v.depth + ' m']];
+    if (v.bow > 0) facts.push(['Front curve', v.bow + ' m']);
+    if (v.height) facts.push(['Stage height', v.height + ' m']);
+    if (v.seats) facts.push(['Seats', v.seats]);
+    h += `<dl class="facts">${facts.map(([k, t]) => `<dt>${esc(k)}</dt><dd>${esc(t)}</dd>`).join('')}</dl>`;
+    if (v.notes) h += `<p class="note" style="white-space:pre-wrap">${esc(v.notes)}</p>`;
+    h += `<p class="note">You entered these figures${v.source ? '. Source: ' + (/^https:\/\/\S+$/.test(v.source) ? `<a href="${esc(v.source)}" target="_blank" rel="noopener">${esc(v.source)}</a>` : esc(v.source)) : ''}. The stage is saved in this browser and inside any plan that uses it.</p>`;
+    h += '<div class="btnrow"><button data-vact="edit">Edit stage</button><button data-vact="delete">Delete stage</button></div>';
   } else {
     h += `<dl class="facts">${v.facts.map(([k, t]) => `<dt>${esc(k)}</dt><dd>${esc(t)}</dd>`).join('')}</dl>`;
     h += `<p class="note warn">${esc(v.note)}</p>`;
@@ -867,6 +888,59 @@ $('#venueInfo').addEventListener('change', ev => {
   const k = ev.target.dataset.v; if (!k) return;
   doc.custom[k] = clamp(num(ev.target.value, doc.custom[k]), k === 'bow' ? 0 : 1, k === 'bow' ? 10 : 100); commit();
 });
+$('#venueInfo').addEventListener('click', ev => {
+  const a = ev.target.dataset.vact; if (!a) return;
+  if (a === 'saveas') stageDialog(Object.assign({}, doc.custom, { rear: doc.custom.rear }));
+  else if (a === 'edit') stageDialog(venueOf());
+  else if (a === 'delete') {
+    const v = venueOf();
+    openModal('Delete this stage?', `<p>"${esc(v.name)}" is removed from your stage list. This plan keeps the same outline as an unnamed custom stage.</p>`, [{ label: 'Cancel' }, { label: 'Delete stage', primary: true, fn: () => {
+      myStages = myStages.filter(m => m.id !== v.id); saveStages();
+      doc.custom = { front: v.front, rear: v.curve ? v.front : v.rear, depth: v.depth, bow: v.bow || 0 }; doc.venue = 'custom'; delete doc.venueData;
+      fillVenueSel(); syncHeader(); commit();
+    } }]);
+  }
+});
+/* Add or edit a stage from its tech specs. Saved in this browser and carried inside the plan. */
+function stageDialog(v) {
+  v = v || {};
+  const editing = isMine(v.id || ''), n = (id, label, val, extra) => `<div class="f"><label for="${id}">${label}</label><input type="number" id="${id}" value="${val == null ? '' : val}" step="0.01" min="0" ${extra || ''}></div>`;
+  openModal(editing ? 'Edit stage' : 'Add a stage from its tech specs', `<p class="muted">Copy the figures from the venue's technical rider. All sizes in metres. Only the name, front width and depth are needed.</p>
+    <div class="f"><label for="s_name">Stage name</label><input type="text" id="s_name" maxlength="60" value="${esc(editing ? v.name : '')}" placeholder="For example: School hall, main stage"></div>
+    ${n('s_front', 'Front width (downstage edge)', v.front)}
+    <div class="f"><label for="s_shape">Back of stage</label><select id="s_shape"><option value="straight">Straight back wall</option><option value="curve"${v.curve ? ' selected' : ''}>Curved back (semi-circular platform)</option></select></div>
+    ${n('s_rear', 'Rear width (upstage edge)', v.curve ? '' : v.rear, 'placeholder="Same as front"')}
+    ${n('s_depth', 'Depth at the centre line', v.depth)}
+    ${n('s_bow', 'Front curve', v.bow || 0, 'title="How far the front edge bulges towards the audience at the centre. 0 for a straight edge."')}
+    ${n('s_xoff', 'Centre line offset', v.xoff || 0, 'min="-20" title="If the centre line is not in the middle of the stage: how far the middle of the stage sits to the right of the centre line"')}
+    ${n('s_height', 'Stage height above the floor', v.height || '', 'placeholder="Optional"')}
+    <div class="f"><label for="s_seats">Seats in the hall</label><input type="text" id="s_seats" maxlength="40" value="${esc(v.seats || '')}" placeholder="Optional"></div>
+    <div class="f"><label for="s_source">Where the figures came from</label><input type="text" id="s_source" maxlength="300" value="${esc(v.source || '')}" placeholder="Tech rider name and date, or a link"></div>
+    <div class="f"><label class="full" for="s_notes">Notes: risers, pit, doors, piano, load-in</label><textarea id="s_notes" maxlength="1500" style="font-family:inherit">${esc(v.notes || '')}</textarea></div>
+    <p id="s_err" class="note warn" hidden></p>`,
+    [{ label: 'Cancel' }, { label: editing ? 'Save changes' : 'Add stage', primary: true, fn: () => {
+      const g = id => $('#' + id).value.trim(), f = id => parseFloat(g(id));
+      const name = g('s_name'), front = f('s_front'), depth = f('s_depth'), curve = g('s_shape') === 'curve';
+      const fail = m => { const e = $('#s_err'); e.textContent = m; e.hidden = false; return false; };
+      if (!name) return fail('Give the stage a name so you can find it in the list.');
+      if (!(front >= 1 && front <= 100)) return fail('Enter the front width in metres, between 1 and 100.');
+      if (!(depth >= 1 && depth <= 100)) return fail('Enter the depth in metres, between 1 and 100.');
+      let rear = f('s_rear'); if (!(rear > 0)) rear = front; if (rear > 100) return fail('The rear width looks too large. Enter it in metres.');
+      const st = { id: editing ? v.id : 'my-' + uid(), name, front: R(front), rear: curve ? R(front) : R(rear), depth: R(depth), bow: clamp(f('s_bow') || 0, 0, 20), xoff: clamp(f('s_xoff') || 0, -20, 20) };
+      if (curve) st.curve = 'halfEllipse';
+      if (f('s_height') > 0) st.height = R(f('s_height'));
+      if (g('s_seats')) st.seats = g('s_seats'); if (g('s_source')) st.source = g('s_source'); if (g('s_notes')) st.notes = g('s_notes');
+      const i = myStages.findIndex(m => m.id === st.id); if (i >= 0) myStages[i] = st; else myStages.push(st);
+      saveStages(); doc.venue = st.id; doc.venueData = clone(st);
+      fillVenueSel(); syncHeader(); commit(); fit(); log(`Stage "${name}" saved. It is in the Stage list under My stages.`);
+    } }]);
+  modalDone = syncHeader;
+  const sync = () => { $('#s_rear').disabled = $('#s_shape').value === 'curve'; }; $('#s_shape').onchange = sync; sync();
+}
+function fillVenueSel() {
+  const o = v => `<option value="${esc(v.id)}">${esc(v.name)}</option>`;
+  $('#venueSel').innerHTML = `<option value="__add">+ Add a stage from its tech specs…</option>` + (myStages.length ? `<optgroup label="My stages">${myStages.map(o).join('')}</optgroup>` : '') + `<optgroup label="Singapore venues">${SP_VENUES.map(o).join('')}</optgroup><option value="custom">Quick custom stage (this plan only)</option>`;
+}
 function layersPanel() {
   $('#layers').innerHTML = LAYERS.map(l => { const s = doc.layers[l.id]; return `<div class="layer"><span>${l.name}</span><button data-l="${l.id}" data-p="v" class="${s.v ? 'on' : ''}" title="Show or hide">${s.v ? 'shown' : 'hidden'}</button><button data-l="${l.id}" data-p="l" class="${s.l ? 'on' : ''}" title="Lock so it cannot be selected or moved">${s.l ? 'locked' : 'lock'}</button></div>`; }).join('');
 }
@@ -994,7 +1068,7 @@ function exportSVGString() {
   const t = (x, yy, s, size, o) => `<text x="${x}" y="${yy}" font-family="${T.font}" font-size="${size}" fill="${(o && o.fill) || '#111'}"${o && o.bold ? ' font-weight="700"' : ''}${o && o.end ? ' text-anchor="end"' : ''}>${esc(s)}</text>`;
   const kit = Object.entries(I.kit).map(([n, c]) => `${n} ${c}`), lines = []; let line = '';
   kit.forEach(s => { if ((line + s).length > 95) { lines.push(line); line = ''; } line += (line ? '  ·  ' : '') + s; }); if (line) lines.push(line);
-  const size = doc.venue === 'custom' ? `${v.front} m front, ${v.rear} m rear, ${v.depth} m deep` : v.basis;
+  const size = stageSize(v);
   let tb = `<rect x="${M}" y="${y}" width="${W - 2 * M}" height="${TB - M}" fill="#fff" stroke="#111" stroke-width="1.5"/><line x1="${W - 330}" y1="${y}" x2="${W - 330}" y2="${H - M}" stroke="#111"/>`;
   tb += t(M + 14, y + 30, doc.title || 'Stage plan', 22, { bold: true }) + t(M + 14, y + 52, `${v.name}  ·  ${size}`, 13);
   lines.slice(0, 2).forEach((s, i) => { tb += t(M + 14, y + 72 + i * 16, s, 11.5, { fill: '#333' }); });
@@ -1043,10 +1117,15 @@ $('#libList').addEventListener('click', ev => {
   else { setTool('place', k); log(`Click on the stage to place: ${K.name}`); }
   $('#leftPanel').classList.remove('show');
 });
-function syncHeader() { $('#planTitle').value = doc.title || ''; $('#venueSel').value = doc.venue; }
+function syncHeader() { $('#planTitle').value = doc.title || ''; if (isMine(doc.venue) && !$('#venueSel').querySelector(`option[value="${doc.venue}"]`)) fillVenueSel(); $('#venueSel').value = venueOf().id; }
 function wire() {
-  $('#venueSel').innerHTML = SP_VENUES.map(v => `<option value="${v.id}">${esc(v.name)}</option>`).join('') + '<option value="custom">Custom stage (enter your own size)</option>';
-  $('#venueSel').onchange = ev => { doc.venue = ev.target.value; commit(); fit(); log('Stage: ' + venueOf().name); };
+  fillVenueSel();
+  $('#venueSel').onchange = ev => {
+    if (ev.target.value === '__add') { stageDialog(); return; }
+    doc.venue = ev.target.value; const m = myStages.find(x => x.id === doc.venue);
+    if (m) doc.venueData = clone(m); else delete doc.venueData;
+    commit(); fit(); log('Stage: ' + venueOf().name);
+  };
   $('#planTitle').onchange = ev => { doc.title = ev.target.value.trim(); commit(); };
   $('#btnUndo').onclick = undo; $('#btnRedo').onclick = redo; $('#btnEnsemble').onclick = ensembleDialog; $('#btnHelp').onclick = help; $('#btnAddRow').onclick = addRow;
   $('#btnFile').onclick = ev => showMenu(ev.currentTarget, [['New plan', newPlan], ['Open plan file…', () => $('#fileIn').click()], ['Save plan file (.json)', saveFilePlan], ['Plans saved in this browser…', plansDialog], null, ['Export picture (.png)', exportPNG], ['Export drawing (.svg)', () => { saveFile(fileBase() + '.svg', exportSVGString(), 'image/svg+xml'); render(); }]].concat(inArtifact ? [] : [['Print or save as PDF', printPlan]]));
@@ -1067,7 +1146,7 @@ function start(hot) {
   try { set = Object.assign(set, JSON.parse(localStorage.getItem(LS_SET) || '{}')); } catch (e) { /* ignore */ }
   let saved = hot && hot.doc;
   if (!saved) { try { saved = JSON.parse(localStorage.getItem(LS_CUR) || 'null'); } catch (e) { saved = null; } }
-  buildTools(); buildLibrary(''); wire(); syncToggles();
+  loadStages(); buildTools(); buildLibrary(''); wire(); syncToggles();
   if (saved && Array.isArray(saved.ents)) doc = fixDoc(saved);
   else { doc = blankDoc(); doc.title = 'Example: symphony orchestra'; buildEnsemble('orchestra'); }
   syncHeader(); setTool('select'); commit();

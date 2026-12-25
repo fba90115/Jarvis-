@@ -43,7 +43,7 @@ A second app in this repo, in [`stage-planner/`](stage-planner/). It's a 2D draf
 
 ## What it does
 
-- **Stage templates**: 15 Singapore stages with dimensions copied from each venue's own technical specs (Esplanade Concert Hall, Victoria Concert Hall, Singapore Conference Hall, SOTA Concert Hall, SCCC Auditorium, UCC and more), plus a custom stage where you type your own size. Each template shows its source and what the outline does and doesn't capture.
+- **Stage templates**: 15 Singapore stages with dimensions copied from each venue's own technical specs (Esplanade Concert Hall, Victoria Concert Hall, Singapore Conference Hall, SOTA Concert Hall, SCCC Auditorium, UCC and more), plus your own stages: choose "Add a stage from its tech specs" in the Stage list, enter the widths, depth, shape and notes from the venue's rider, and it's saved under My stages in the browser and inside any plan that uses it. Each template shows its source and what the outline does and doesn't capture.
 - **Rows of chairs**: arcs or straight rows around the podium. Change the number of chairs, radius, spacing, stands (one each or one per pair) and labels. Chairs colour themselves by section from the label.
 - **Ensemble layouts**: starting layouts for symphony orchestra, string orchestra, concert band, Chinese orchestra, choir, big band and chamber groups, built from your player numbers.
 - **Equipment library**: pianos, harp, timpani, mallets, drum kit, Chinese orchestra instruments, risers, amps, monitors and so on, at typical sizes you can edit.
