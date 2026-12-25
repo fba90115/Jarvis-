@@ -34,3 +34,33 @@ python3 -m http.server 8000
 ```
 
 To put it online, host the folder as a static site (GitHub Pages, Vercel, Netlify). There is nothing to build.
+
+---
+
+# Stage Planner
+
+A second app in this repo, in [`stage-planner/`](stage-planner/). It's a 2D drafting tool, in the spirit of AutoCAD, for laying out bands, orchestras, choirs, Chinese orchestras and other ensembles on stage, to scale in metres.
+
+## What it does
+
+- **Stage templates**: 15 Singapore stages with dimensions copied from each venue's own technical specs (Esplanade Concert Hall, Victoria Concert Hall, Singapore Conference Hall, SOTA Concert Hall, SCCC Auditorium, UCC and more), plus a custom stage where you type your own size. Each template shows its source and what the outline does and doesn't capture.
+- **Rows of chairs**: arcs or straight rows around the podium. Change the number of chairs, radius, spacing, stands (one each or one per pair) and labels. Chairs colour themselves by section from the label.
+- **Ensemble layouts**: starting layouts for symphony orchestra, string orchestra, concert band, Chinese orchestra, choir, big band and chamber groups, built from your player numbers.
+- **Equipment library**: pianos, harp, timpani, mallets, drum kit, Chinese orchestra instruments, risers, amps, monitors and so on, at typical sizes you can edit.
+- **CAD tools**: line, polyline, rectangle, circle, arc, text, dimension, measure, grid snap, object snap, ortho, layers with lock and hide, undo and redo, mirror across the centre line, and a command line that takes typed coordinates (`L`, `3,2`, `@1,0.5`, `@2<45`).
+- **Checks and output**: anything outside the stage outline is ringed, an equipment list counts chairs, stands and players for the crew, and the plan exports as PNG, SVG, PDF (print) or a `.json` plan file.
+
+## Run it
+
+```sh
+cd stage-planner
+python3 -m http.server 8000
+# open http://localhost:8000
+```
+
+No build step. Plans autosave in the browser's local storage.
+
+## Editing the data
+
+- `venues.js` holds the stage templates. Every figure is from the document linked in `src`. Venues revise their specs, so check them before relying on a plan.
+- `library.js` holds equipment sizes, section colours and the ensemble layouts.
