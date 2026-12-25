@@ -8,6 +8,8 @@
 const SP_VENUES = [
   {
     id: 'esplanade-ch', name: 'Esplanade Concert Hall',
+    riserHeights: [0.15, 0.3, 0.45, 0.6],
+    risers: 'Deployable orchestra riser system at fixed heights of 0.15, 0.3, 0.45 and 0.6 m. The venue does not publish tier widths, depths or positions, so risers drawn here are sized to your rows.',
     front: 27.1, rear: 27.1, depth: 12, curve: 'halfEllipse',
     basis: '27.1 m wide at the downstage edge, 12 m deep',
     facts: [
@@ -25,6 +27,7 @@ const SP_VENUES = [
   },
   {
     id: 'vch', name: 'Victoria Concert Hall',
+    risers: 'The hall has a default riser set-up, shown on a plan attached to the venue spec. Its sizes and heights are not in the published text, so risers drawn here are sized to your rows. Changing the default layout costs extra crew time, charged to the hirer.',
     front: 19.08, rear: 19.08, depth: 9.56, xoff: 0.095,
     basis: 'Main performance area 19.08 m (w) x 9.56 m (d)',
     facts: [
@@ -42,6 +45,7 @@ const SP_VENUES = [
   },
   {
     id: 'sch', name: 'Singapore Conference Hall (SCO Concert Hall)',
+    risers: 'The venue booklet gives no riser sizes or heights. Risers drawn here are sized to your rows. Ask the venue for its riser plan.',
     front: 17.41, rear: 11.41, depth: 11.11,
     basis: 'Downstage edge 17.41 m, upstage edge 11.41 m, depth 11.11 m',
     facts: [
@@ -56,6 +60,8 @@ const SP_VENUES = [
   },
   {
     id: 'sota-ch', name: 'SOTA Concert Hall',
+    risers: 'Four fixed tiered risers with published sizes and heights. Their positions are not published: "Show the hall\'s risers" stacks them against the back wall, centred, highest at the back.',
+    houseRisers: [['Tier 1', 9.2, 1.2, 0.2], ['Tier 2', 9, 1.9, 0.35], ['Tier 3', 9.3, 2.1, 0.5], ['Tier 4', 10.4, 2.5, 0.65]],
     front: 15.6, rear: 13.8, depth: 10.8,
     basis: '15.6 m (w) to 13.8 m (w) x 10.8 m (d)',
     facts: [

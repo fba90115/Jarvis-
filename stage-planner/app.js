@@ -262,7 +262,10 @@ function glyph(e, T, k, selected) {
   if (e.flip) g = `<g transform="scale(-1 1)">${g}</g>`;
   if (showLabel && e.label) {
     const len = String(e.label).length, fit = K.shape === 'arcriser' ? labSize : Math.min(labSize, Math.max(w, 0.45) * 1.7 / Math.max(len, 1));
-    g += txt(0, labY, e.label, fit, labCol, T, { rot: -(e.rot || 0), weight: 500 });
+    let lx = 0, ly = labY, fs = fit;
+    if (e.auto && K.shape === 'arcriser') { const rm = e.r + d / 2, th = -rad(w) / 2 + 0.55 / rm; lx = rm * Math.sin(th); ly = -rm * Math.cos(th); fs = 0.24; }
+    else if (e.house) { lx = -w / 2 + 0.85; fs = 0.24; }
+    g += txt(lx, ly, e.label, fs, labCol, T, { rot: -(e.rot || 0), weight: 600 });
   }
   return g;
 }
@@ -629,11 +632,39 @@ function buildEnsemble(id, counts, replace, front) {
   const E = SP_ENSEMBLES.find(e => e.id === id); if (!E) return;
   const c = {}; E.sections.forEach(([k, d]) => c[k] = counts && counts[k] != null ? counts[k] : d);
   const v = venueOf(), cx = v.xoff || 0, cy = -(front == null ? 1.3 : front);
-  if (replace) doc.ents = doc.ents.filter(e => !(e.t === 'row' || (e.t === 'item' && /seating|stands|instruments/.test(layerOf(e))) || (e.t === 'item' && /podium|condstand/.test(e.kind))));
+  if (replace) doc.ents = doc.ents.filter(e => !(e.t === 'row' || (e.t === 'item' && /seating|stands|instruments/.test(layerOf(e))) || (e.t === 'item' && /podium|condstand/.test(e.kind)) || e.auto));
   const out = E.build(c, helpers);
   out.push({ t: 'item', kind: 'podium', x: 0, y: 0, rot: 0, w: 1, d: 1 }, { t: 'item', kind: 'condstand', x: 0, y: -0.8, rot: 0, w: 0.65, d: 0.4 });
   sel.clear();
   out.forEach(e => { e.x = R(e.x + cx); e.y = R(e.y + cy); add(e, true); });
+}
+
+/* ---------- risers ---------- */
+const hLabel = h => '+' + (Math.round(h * 100) / 100).toFixed(2) + ' m';
+/* Curved risers under the back rows. back = how many tiers, counted from the back row forward. */
+function addRowRisers(back) {
+  doc.ents = doc.ents.filter(e => !e.auto);
+  const rows = doc.ents.filter(e => e.t === 'row' && !e.straight && e.n > 0); if (!rows.length || !back) return 0;
+  const tiers = []; rows.slice().sort((a, b) => a.r - b.r).forEach(e => { const t = tiers.find(t => Math.abs(t.r - e.r) < 0.45 && Math.abs(t.x - e.x) < 0.01 && Math.abs(t.y - e.y) < 0.01); if (t) t.rows.push(e); else tiers.push({ r: e.r, x: e.x, y: e.y, rows: [e] }); });
+  const n = Math.min(back, tiers.length), first = tiers.length - n, v = venueOf();
+  const hs = v.riserHeights || null;
+  for (let i = first; i < tiers.length; i++) {
+    const t = tiers[i], lvl = i - first, prev = tiers[i - 1], next = tiers[i + 1];
+    const gapIn = prev ? t.r - prev.r : 1.2, gapOut = next ? next.r - t.r : gapIn;
+    const r1 = Math.max(0.6, t.r - Math.min(gapIn / 2, 0.75)), d = Math.min(gapIn / 2, 0.75) + Math.min(gapOut / 2, 0.9);
+    let lo = Infinity, hi = -Infinity;
+    t.rows.forEach(e => { const half = deg((e.n * e.pitch + 0.5) / e.r) / 2; lo = Math.min(lo, e.rot - half - deg(1.1 / e.r)); hi = Math.max(hi, e.rot + half); });
+    const h = hs ? hs[Math.min(lvl, hs.length - 1)] : 0.2 * (lvl + 1);
+    const e = { t: 'item', kind: 'arcriser', x: t.x, y: t.y, rot: R((lo + hi) / 2), w: R(Math.min(hi - lo, 340)), d: R(d), r: R(r1), label: hLabel(h), auto: 1, id: uid() };
+    doc.ents.unshift(e);
+  }
+  return n;
+}
+function addHouseRisers() {
+  const v = venueOf(); if (!v.houseRisers) return;
+  doc.ents = doc.ents.filter(e => !e.house);
+  let y = -v.depth; const cx = v.xoff || 0;
+  v.houseRisers.slice().reverse().forEach(([name, w, d, h]) => { doc.ents.unshift({ t: 'item', kind: 'riser21', x: cx, y: R(y + d / 2), rot: 0, w, d, label: `${name} ${hLabel(h)}`, house: 1, id: uid() }); y += d; });
 }
 
 /* ---------- pointer input ---------- */
@@ -794,7 +825,7 @@ const numIn = (id, v, step, min) => `<input type="number" id="p_${id}" data-k="$
 const colourIn = (v, auto) => `<span style="display:flex;gap:4px"><input type="color" id="p_color" data-k="color" value="${v || '#8a96a3'}" style="flex:1;padding:0;height:26px"><button type="button" data-act="nocolor" title="Use the automatic colour">${auto || 'Auto'}</button></span>`;
 function panels() {
   $('#btnUndo').disabled = hi <= 0; $('#btnRedo').disabled = hi >= hist.length - 1;
-  propsPanel(); venuePanel(); layersPanel(); inventoryPanel();
+  propsPanel(); venuePanel(); syncRiserSel(); layersPanel(); inventoryPanel();
 }
 function propsPanel() {
   const S = selEnts(), el = $('#props');
@@ -882,16 +913,21 @@ function venuePanel() {
     h += `<p class="note warn">${esc(v.note)}</p>`;
     h += `<p class="note">Source: ${v.src.filter(u => u.startsWith('https://')).map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(v.srcLabel)}</a>`).join(', ')}. Venues update their specs, so confirm with the venue before the day.</p>`;
   }
+  if (v.risers) h += `<p class="note"><b>Risers.</b> ${esc(v.risers)}</p>`;
+  { const tiers = new Set(doc.ents.filter(e => e.t === 'row' && !e.straight).map(e => Math.round(e.r * 2))).size, has = doc.ents.some(e => e.auto), hh = doc.ents.some(e => e.house);
+    if (tiers > 1 || has || v.houseRisers) h += `<div class="f" style="margin-top:8px"><label for="v_risers">Rows on risers</label><select id="v_risers"><option value="0">None, flat floor</option>${[1, 2, 3].filter(n => n < tiers).map(n => `<option value="${n}">Back ${n === 1 ? 'row' : n + ' rows'}</option>`).join('')}${tiers > 1 ? `<option value="${tiers - 1}">Every row except the front</option>` : ''}</select></div>` + (v.houseRisers ? `<div class="btnrow"><button data-vact="house">${hh ? "Hide the hall's risers" : "Show the hall's risers"}</button></div>` : ''); }
   h += `<label class="layer"><input type="checkbox" id="v_dims"${doc.stageDims ? ' checked' : ''}> <span>Show stage dimensions</span></label>`;
   el.innerHTML = h;
 }
 $('#venueInfo').addEventListener('change', ev => {
   if (ev.target.id === 'v_dims') { doc.stageDims = ev.target.checked; commit(); return; }
+  if (ev.target.id === 'v_risers') { const n = parseInt(ev.target.value, 10) || 0; doc.riserRows = n; addRowRisers(n); commit(); log(n ? 'Risers added under the back rows. Each shows its height. Click one to change it.' : 'Risers removed.'); return; }
   const k = ev.target.dataset.v; if (!k) return;
   doc.custom[k] = clamp(num(ev.target.value, doc.custom[k]), k === 'bow' ? 0 : 1, k === 'bow' ? 10 : 100); commit();
 });
 $('#venueInfo').addEventListener('click', ev => {
   const a = ev.target.dataset.vact; if (!a) return;
+  if (a === 'house') { if (doc.ents.some(e => e.house)) doc.ents = doc.ents.filter(e => !e.house); else addHouseRisers(); commit(); return; }
   if (a === 'saveas') stageDialog(Object.assign({}, doc.custom, { rear: doc.custom.rear }));
   else if (a === 'edit') stageDialog(venueOf());
   else if (a === 'delete') {
@@ -943,6 +979,7 @@ function fillVenueSel() {
   const o = v => `<option value="${esc(v.id)}">${esc(v.name)}</option>`;
   $('#venueSel').innerHTML = `<option value="__add">+ Add a stage from its tech specs…</option>` + (myStages.length ? `<optgroup label="My stages">${myStages.map(o).join('')}</optgroup>` : '') + `<optgroup label="Singapore venues">${SP_VENUES.map(o).join('')}</optgroup><option value="custom">Quick custom stage (this plan only)</option>`;
 }
+function syncRiserSel() { const s = $('#v_risers'); if (s) { const n = doc.ents.filter(e => e.auto).length; s.value = [...s.options].some(o => +o.value === n) ? n : (n ? s.options[s.options.length - 1].value : 0); } }
 function layersPanel() {
   $('#layers').innerHTML = LAYERS.map(l => { const s = doc.layers[l.id]; return `<div class="layer"><span>${l.name}</span><button data-l="${l.id}" data-p="v" class="${s.v ? 'on' : ''}" title="Show or hide">${s.v ? 'shown' : 'hidden'}</button><button data-l="${l.id}" data-p="l" class="${s.l ? 'on' : ''}" title="Lock so it cannot be selected or moved">${s.l ? 'locked' : 'lock'}</button></div>`; }).join('');
 }
@@ -994,7 +1031,7 @@ function askText(v, done) {
   openModal('Text', `<input type="text" id="m_text" value="${esc(v)}" maxlength="80" style="width:100%" placeholder="For example: Soloist, Choir risers, Door">`, [{ label: 'Cancel' }, { label: 'Add text', primary: true, fn: () => done($('#m_text').value.trim()) }]);
 }
 /* ---------- guided setup ---------- */
-const W = { step: 0, group: null, counts: {}, size: 1, formation: 'choir', conductor: true, piano: true, venue: null, own: { name: '', w: '', d: '' }, title: '' };
+const W = { step: 0, group: null, counts: {}, size: 1, formation: 'choir', conductor: true, piano: true, risers: 0, venue: null, own: { name: '', w: '', d: '' }, title: '' };
 const wizSections = () => (SP_ENSEMBLES.find(e => e.id === (W.group === 'choir' ? W.formation : W.group)) || { sections: [] }).sections;
 const wizTotal = () => wizSections().reduce((n, [k]) => n + (/Timp|Harp/.test(k) ? 0 : (W.counts[k] || 0)), 0);
 function miniIcon(g) {
@@ -1010,7 +1047,7 @@ function miniIcon(g) {
   return h + (g.conductor ? '<rect x="25.5" y="35.5" width="5" height="5" rx="1" fill="currentColor"/>' : '') + '</svg>';
 }
 function openWizard() {
-  Object.assign(W, { step: 0, group: null, counts: {}, size: 1, title: '', venue: venueOf().id === 'custom' ? '__own' : venueOf().id });
+  Object.assign(W, { step: 0, group: null, counts: {}, size: 1, risers: 0, title: '', venue: venueOf().id === 'custom' ? '__own' : venueOf().id });
   if (W.venue === '__own') W.own = { name: '', w: doc.custom.front, d: doc.custom.depth };
   $('#coach').hidden = true; $('#wiz').hidden = false; wizRender();
 }
@@ -1039,7 +1076,7 @@ function wizRender() {
     if (W.group === 'choir') h += `<div class="sizes"><span>Arrangement</span><button class="chip" data-form="choir" aria-pressed="${W.formation === 'choir'}">Sopranos, altos, tenors, basses side by side</button><button class="chip" data-form="choir2" aria-pressed="${W.formation === 'choir2'}">Sopranos and altos in front, men behind</button></div>`;
     h += '<div class="fams">' + SP_FAMILIES.map(([fam, keys]) => { const mine = secs.filter(([k]) => keys.includes(k)); if (!mine.length) return '';
       return `<div class="fam"><h3>${fam}</h3>${mine.map(([k]) => `<div class="stepper"><i style="background:${spSectionColour(k)}"></i><label for="w_${k}">${esc(fullName(k))}</label><button data-step="-1" data-k="${k}" aria-label="One fewer: ${esc(fullName(k))}">−</button><input id="w_${k}" type="number" inputmode="numeric" min="0" max="200" value="${W.counts[k]}" data-k="${k}"><button data-step="1" data-k="${k}" aria-label="One more: ${esc(fullName(k))}">+</button></div>`).join('')}</div>`; }).join('') + '</div>';
-    h += `<div class="extras"><label class="check"><input type="checkbox" id="w_cond"${W.conductor ? ' checked' : ''}> Add a conductor's podium and music stand</label>${W.group === 'choir' ? `<label class="check"><input type="checkbox" id="w_piano"${W.piano ? ' checked' : ''}> Add a grand piano for the accompanist</label>` : ''}${W.group === 'bigband' ? '<p class="muted">Piano, drum kit, bass amp and guitar amp are added for the rhythm section.</p>' : ''}</div>`;
+    h += `<div class="extras"><label class="check"><input type="checkbox" id="w_cond"${W.conductor ? ' checked' : ''}> Add a conductor's podium and music stand</label>${W.group === 'choir' ? `<label class="check"><input type="checkbox" id="w_piano"${W.piano ? ' checked' : ''}> Add a grand piano for the accompanist</label>` : ''}${/bigband|chamber/.test(W.group) ? '' : `<label class="check" for="w_risers" style="flex-wrap:wrap">Risers (raised platforms)<select id="w_risers" style="min-height:36px">${[[0, 'None, everyone on the flat floor'], [1, 'Back row raised'], [2, 'Back 2 rows raised'], [3, 'Back 3 rows raised'], [99, 'Every row except the front, stepping up']].map(([n, t]) => `<option value="${n}"${W.risers === n ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`}${W.group === 'bigband' ? '<p class="muted">Piano, drum kit, bass amp and guitar amp are added for the rhythm section.</p>' : ''}</div>`;
   } else {
     const row = (id, name, size) => `<button class="venue" data-v="${esc(id)}" aria-pressed="${W.venue === id}"><span class="dot"></span><b>${esc(name)}</b><small>${esc(size)}</small></button>`;
     const sz = v => `${v.front} m wide, ${v.depth} m deep`;
@@ -1073,7 +1110,7 @@ $('#wizBody').addEventListener('click', ev => {
 $('#wizBody').addEventListener('input', ev => {
   const t = ev.target;
   if (t.dataset.k) { W.counts[t.dataset.k] = clamp(parseInt(t.value, 10) || 0, 0, 200); wizNote(); }
-  else if (t.id === 'w_cond') W.conductor = t.checked; else if (t.id === 'w_piano') W.piano = t.checked;
+  else if (t.id === 'w_cond') W.conductor = t.checked; else if (t.id === 'w_piano') W.piano = t.checked; else if (t.id === 'w_risers') W.risers = parseInt(t.value, 10) || 0;
 });
 $('#wizBody').addEventListener('dblclick', ev => { if (ev.target.closest('.card') && W.group) $('#wizNext').click(); });
 $('#wizBack').onclick = () => { wizKeep(); W.step = W.step === 2 && W.group === 'blank' ? 0 : W.step - 1; wizRender(); };
@@ -1088,11 +1125,12 @@ $('#wizNext').onclick = () => {
     else { doc.venue = 'custom'; delete doc.venueData; doc.custom = { front: w || 14, rear: w || 14, depth: d || 10, bow: 0 }; }
   } else { doc.venue = W.venue; const m = myStages.find(x => x.id === W.venue); if (m) doc.venueData = clone(m); else delete doc.venueData; }
   const g = SP_GROUPS.find(x => x.id === W.group);
-  if (W.group === 'blank') { doc.ents = doc.ents.filter(e => !(e.t === 'row' || (e.t === 'item' && /seating|stands|instruments/.test(layerOf(e))) || (e.t === 'item' && /podium|condstand/.test(e.kind)))); sel.clear(); }
+  if (W.group === 'blank') { doc.ents = doc.ents.filter(e => !(e.t === 'row' || (e.t === 'item' && /seating|stands|instruments/.test(layerOf(e))) || (e.t === 'item' && /podium|condstand/.test(e.kind)) || e.auto)); sel.clear(); }
   else {
     buildEnsemble(W.group === 'choir' ? W.formation : W.group, W.counts, true);
     if (!W.conductor) doc.ents = doc.ents.filter(e => !(e.t === 'item' && /podium|condstand/.test(e.kind)));
     if (W.group === 'choir' && !W.piano) doc.ents = doc.ents.filter(e => !(e.t === 'item' && e.kind === 'grand'));
+    if (W.risers) { const tiers = new Set(doc.ents.filter(e => e.t === 'row' && !e.straight).map(e => Math.round(e.r * 2))).size; addRowRisers(Math.min(W.risers, Math.max(tiers - 1, 1))); }
   }
   doc.title = W.title || (W.group === 'blank' ? '' : g.title);
   syncHeader(); commit(); closeWizard(); fit();
@@ -1102,7 +1140,8 @@ $('#wizClose').onclick = closeWizard;
 $('#wiz').addEventListener('pointerdown', ev => { if (ev.target === $('#wiz')) closeWizard(); });
 function showCoach(g) {
   const I = inventory(), v = venueOf(), blank = g.id === 'blank';
-  const sum = blank ? `Empty stage: ${esc(v.name)}.` : `${I.nPlayers} performers placed on ${esc(v.name)}.`;
+  const nr = doc.ents.filter(e => e.auto).length, rz = nr ? ` ${nr} riser ${nr === 1 ? 'tier' : 'tiers'} drawn under the back rows.` : '';
+  const sum = blank ? `Empty stage: ${esc(v.name)}.` : `${I.nPlayers} performers placed on ${esc(v.name)}.${rz}`;
   const off = lastOff ? `<p class="note warn"><b>${lastOff} ${lastOff === 1 ? 'position does' : 'positions do'} not fit</b> on this stage (ringed in pink). Drag them in, set up a smaller group, or pick a bigger stage.</p>` : '';
   $('#coach').innerHTML = `<h3>${blank ? 'Your stage is ready' : 'Your plan is ready'}</h3><p class="sum">${sum}</p>${off}
     <ol><li>${blank ? 'Pick chairs or equipment on the left, then click the stage to put them down.' : 'Drag any chair, row or instrument to move it.'}</li><li>Click something to change it on the right: number of chairs, labels, size.</li><li>Press Download for a picture to send to your venue or crew.</li></ol>
