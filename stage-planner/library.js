@@ -234,3 +234,39 @@ const SP_ENSEMBLES = [
     }
   }
 ];
+
+/* Plain-language names for the short labels printed on chairs, and how the guided
+   setup groups them. */
+const SP_NAMES = {
+  Vn1: 'First violins', Vn2: 'Second violins', Va: 'Violas', Vc: 'Cellos', Db: 'Double basses', Harp: 'Harps',
+  Fl: 'Flutes', Ob: 'Oboes', Cl: 'Clarinets', BCl: 'Bass clarinets', Bn: 'Bassoons',
+  ASax: 'Alto saxophones', TSax: 'Tenor saxophones', BSax: 'Baritone saxophones', Sax: 'Saxophones',
+  Hn: 'French horns', Tpt: 'Trumpets', Tbn: 'Trombones', Euph: 'Euphoniums', Tba: 'Tubas',
+  Perc: 'Percussionists', Timp: 'Timpani (sets)',
+  Gaohu: 'Gaohu', Erhu: 'Erhu', Zhonghu: 'Zhonghu', Gehu: 'Gehu or cello', DiyinGehu: 'Diyin gehu or double bass',
+  Liuqin: 'Liuqin', Pipa: 'Pipa', Yangqin: 'Yangqin', Zhongruan: 'Zhongruan', Daruan: 'Daruan', Sanxian: 'Sanxian', Guzheng: 'Guzheng',
+  Dizi: 'Dizi', Sheng: 'Sheng', Suona: 'Suona', Guan: 'Guan',
+  S: 'Sopranos', A: 'Altos', T: 'Tenors', B: 'Basses', Players: 'Players'
+};
+const SP_FAMILIES = [
+  ['Strings', ['Vn1', 'Vn2', 'Va', 'Vc', 'Db', 'Harp']],
+  ['Bowed strings', ['Gaohu', 'Erhu', 'Zhonghu', 'Gehu', 'DiyinGehu']],
+  ['Plucked strings', ['Liuqin', 'Pipa', 'Yangqin', 'Zhongruan', 'Daruan', 'Sanxian', 'Guzheng']],
+  ['Woodwind', ['Fl', 'Ob', 'Cl', 'BCl', 'Bn', 'ASax', 'TSax', 'BSax', 'Sax']],
+  ['Winds', ['Dizi', 'Sheng', 'Suona', 'Guan']],
+  ['Brass', ['Hn', 'Tpt', 'Tbn', 'Euph', 'Tba']],
+  ['Percussion', ['Perc', 'Timp']],
+  ['Voices', ['S', 'A', 'T', 'B']],
+  ['Group', ['Players']]
+];
+/* The choices on the first screen of the guided setup. "rows" draws the little seating picture. */
+const SP_GROUPS = [
+  { id: 'orchestra', title: 'Symphony orchestra', blurb: 'Strings, woodwind, brass and percussion', rows: [5, 7, 9, 8], conductor: true },
+  { id: 'band', title: 'Concert band', blurb: 'Wind band, symphonic band or wind orchestra', rows: [5, 7, 9, 9], conductor: true },
+  { id: 'chinese', title: 'Chinese orchestra', blurb: 'Huqin, plucked strings, winds and percussion', rows: [6, 8, 8, 6], conductor: true },
+  { id: 'strings', title: 'String orchestra', blurb: 'Violins, violas, cellos and basses', rows: [4, 6, 6], conductor: true },
+  { id: 'choir', title: 'Choir', blurb: 'Singers standing in rows, with or without piano', rows: [8, 9, 9], flat: true, conductor: true },
+  { id: 'bigband', title: 'Jazz big band', blurb: 'Saxes, trombones, trumpets and rhythm section', rows: [5, 4, 4], flat: true, conductor: false },
+  { id: 'chamber', title: 'Small group', blurb: 'A quartet, quintet or any small ensemble in one arc', rows: [4], conductor: false },
+  { id: 'blank', title: 'Just the empty stage', blurb: 'I will place chairs and equipment myself', rows: [] }
+];

@@ -39,6 +39,8 @@ To put it online, host the folder as a static site (GitHub Pages, Vercel, Netlif
 
 # Stage Planner
 
+New to it? Press **Set up my group**. It asks three questions (what kind of group, how many people on each instrument, which stage) and lays out the plan for you. The app opens in a simple view; **Advanced tools** at the bottom right brings back the drawing tools, layers, snapping and the command line.
+
 A second app in this repo, in [`stage-planner/`](stage-planner/). It's a 2D drafting tool, in the spirit of AutoCAD, for laying out bands, orchestras, choirs, Chinese orchestras and other ensembles on stage, to scale in metres.
 
 ## What it does

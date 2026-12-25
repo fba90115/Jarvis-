@@ -19,8 +19,8 @@ const fmt = n => (Math.round(n * 100) / 100).toFixed(2);
 const clone = o => JSON.parse(JSON.stringify(o));
 
 const THEMES = {
-  light: { bg: '#e9edf1', grid: '#d6dde4', gridMajor: '#bcc6d1', stage: '#fbfaf5', stageEdge: '#1f3a5f', ink: '#1b2733', dim: '#2c68ad', sel: '#e8590c', centre: '#b0413e', off: '#d6336c', house: '#7d8894', seat: '#aeb8c2', inst: '#cfd8e3', riser: '#e3d9c4', font: 'IBM Plex Sans, Segoe UI, sans-serif' },
-  dark: { bg: '#10161d', grid: '#1b242e', gridMajor: '#293544', stage: '#1c2632', stageEdge: '#9fc0e8', ink: '#dfe6ee', dim: '#7fb2ea', sel: '#ffa94d', centre: '#e0736f', off: '#ff6b9a', house: '#748293', seat: '#5d6b7a', inst: '#34475c', riser: '#4a4334', font: 'IBM Plex Sans, Segoe UI, sans-serif' },
+  light: { bg: '#eef1f6', grid: '#dfe4ec', gridMajor: '#c9d1dd', stage: '#fbfaf5', stageEdge: '#1f3a5f', ink: '#1b2733', dim: '#2c68ad', sel: '#e8590c', centre: '#b0413e', off: '#d6336c', house: '#7d8894', seat: '#aeb8c2', inst: '#cfd8e3', riser: '#e3d9c4', font: 'Plus Jakarta Sans, Segoe UI, sans-serif' },
+  dark: { bg: '#0e131b', grid: '#19212d', gridMajor: '#273242', stage: '#1c2632', stageEdge: '#9fc0e8', ink: '#dfe6ee', dim: '#7fb2ea', sel: '#ffa94d', centre: '#e0736f', off: '#ff6b9a', house: '#748293', seat: '#5d6b7a', inst: '#34475c', riser: '#4a4334', font: 'Plus Jakarta Sans, Segoe UI, sans-serif' },
   paper: { bg: '#ffffff', grid: '#e6e9ed', gridMajor: '#cfd5dc', stage: '#fbfbfb', stageEdge: '#111111', ink: '#111111', dim: '#1d4e89', sel: '#111111', centre: '#b0413e', off: '#d6336c', house: '#666666', seat: '#c9d0d8', inst: '#e3e8ee', riser: '#eee7d6', font: 'Helvetica, Arial, sans-serif' }
 };
 function screenTheme() {
@@ -31,7 +31,7 @@ function screenTheme() {
 
 /* ---------- state ---------- */
 let doc = null;
-let set = { grid: true, snap: true, ortho: false, osnap: true, step: 0.1 };
+let set = { grid: true, snap: true, ortho: false, osnap: true, step: 0.1, adv: false, welcomed: false };
 const view = { x: 0, y: -5, k: 40 };
 let sel = new Set();
 let tool = 'select';
@@ -457,7 +457,8 @@ function redo() { if (hi < hist.length - 1) { hi++; doc = fixDoc(JSON.parse(hist
 
 /* ---------- command line ---------- */
 const logLines = [];
-function log(m) { logLines.push(m); while (logLines.length > 3) logLines.shift(); $('#cmdLog').textContent = logLines.join('\n'); }
+function hint(m) { $('#hintText').textContent = m; }
+function log(m) { hint(m); logLines.push(m); while (logLines.length > 3) logLines.shift(); $('#cmdLog').textContent = logLines.join('\n'); }
 const PROMPTS = {
   select: 'Command:', pan: 'PAN  drag to move the view:',
   line: ['LINE  first point:', 'LINE  next point, a length, or @dx,dy (Enter to finish):'],
@@ -751,6 +752,7 @@ function coords(p) { $('#coords').textContent = `X ${fmt(p.x).padStart(7)}  Y ${
 /* ---------- keyboard ---------- */
 window.addEventListener('keydown', ev => {
   if (!$('#modal').hidden) { if (ev.key === 'Escape') closeModal(); return; }
+  if (!$('#wiz').hidden) { if (ev.key === 'Escape') closeWizard(); return; }
   const t = ev.target, inCmd = t === cmdIn, inField = /INPUT|TEXTAREA|SELECT/.test(t.tagName) && !inCmd;
   if (inField) return;
   const mod = ev.ctrlKey || ev.metaKey, k = ev.key.toLowerCase();
@@ -796,7 +798,7 @@ function panels() {
 }
 function propsPanel() {
   const S = selEnts(), el = $('#props');
-  if (!S.length) { el.innerHTML = '<p class="muted">Nothing selected. Click an object, or drag a box around several. Drag left to right to pick what is fully inside the box, right to left to pick everything the box touches.</p>'; return; }
+  if (!S.length) { el.innerHTML = `<div class="empty"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l6 16 2.5-6.5L20 10z"/></svg><span>${set.adv ? 'Nothing selected. Click an object, or drag a box around several. Drag left to right to pick what is fully inside the box, right to left to pick everything the box touches.' : 'Click a chair, a row or an instrument on the stage to change it here. Drag it to move it.'}</span></div>`; return; }
   let h = '';
   if (S.length === 1) {
     const e = S[0];
@@ -967,11 +969,12 @@ function inventory() {
   }
   return { kit, players, nPlayers };
 }
+const fullName = k => SP_NAMES[k] || k;
 function inventoryPanel() {
   const I = inventory(), kit = Object.entries(I.kit), pl = Object.entries(I.players);
-  if (!kit.length) { $('#inventory').innerHTML = '<p class="muted">Add chairs or equipment and the count appears here for the stage crew.</p>'; return; }
-  let h = '<table class="inv"><tr class="head"><td>Equipment</td><td></td></tr>' + kit.map(([k, n]) => `<tr><td>${esc(k)}</td><td>${n}</td></tr>`).join('');
-  h += `<tr class="head"><td>Players and singers</td><td>${I.nPlayers}</td></tr>` + pl.map(([k, n]) => `<tr><td>${esc(k)}</td><td>${n}</td></tr>`).join('') + '</table>';
+  if (!kit.length) { $('#inventory').innerHTML = '<div class="empty"><span>Nothing on stage yet. Use Set up my group, or add chairs and equipment from the left. The counts for your stage crew appear here.</span></div>'; return; }
+  let h = `<table class="inv"><tr class="head"><td>Players and singers</td><td>${I.nPlayers}</td></tr>` + pl.map(([k, n]) => `<tr><td><i style="background:${spSectionColour(k)}"></i>${esc(fullName(k))}${SP_NAMES[k] && SP_NAMES[k] !== k ? ` <small>${esc(k)}</small>` : ''}</td><td>${n}</td></tr>`).join('');
+  h += '<tr class="head"><td>Equipment to set out</td><td></td></tr>' + kit.map(([k, n]) => `<tr><td>${esc(k)}</td><td>${n}</td></tr>`).join('') + '</table>';
   $('#inventory').innerHTML = h;
 }
 
@@ -990,38 +993,155 @@ $('#modalBody').addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev
 function askText(v, done) {
   openModal('Text', `<input type="text" id="m_text" value="${esc(v)}" maxlength="80" style="width:100%" placeholder="For example: Soloist, Choir risers, Door">`, [{ label: 'Cancel' }, { label: 'Add text', primary: true, fn: () => done($('#m_text').value.trim()) }]);
 }
-function ensembleDialog() {
-  const opts = SP_ENSEMBLES.map(e => `<option value="${e.id}">${esc(e.name)}</option>`).join('');
-  openModal('Ensemble layout', `<p class="muted">Pick a starting layout and set the number of players. Rows are built as arcs around the podium, to scale. You can change every row afterwards.</p>
-    <div class="f"><label for="m_ens">Ensemble</label><select id="m_ens">${opts}</select></div>
-    <div id="m_counts" class="counts"></div>
-    <div class="f"><label for="m_front">Podium from front edge (m)</label><input type="number" id="m_front" value="1.3" step="0.1" min="0"></div>
-    <label class="layer"><input type="checkbox" id="m_replace" checked> <span>Replace the chairs, stands and instruments already on the plan</span></label>`,
-    [{ label: 'Cancel' }, { label: 'Build layout', primary: true, fn: () => {
-      const counts = {}; document.querySelectorAll('#m_counts input').forEach(i => counts[i.dataset.s] = clamp(parseInt(i.value, 10) || 0, 0, 200));
-      buildEnsemble($('#m_ens').value, counts, $('#m_replace').checked, num($('#m_front').value, 1.3));
-      if (!doc.title || /^Example:/.test(doc.title)) { doc.title = SP_ENSEMBLES.find(e => e.id === $('#m_ens').value).name; syncHeader(); }
-      commit(); fit();
-      log(lastOff ? 'Layout built. Some positions fall outside this stage, so reduce numbers or tighten the spacing.' : 'Layout built.');
-    } }]);
-  const fill = () => { const E = SP_ENSEMBLES.find(e => e.id === $('#m_ens').value); $('#m_counts').innerHTML = E.sections.map(([k, d]) => `<label>${esc(k || 'Players')}<input type="number" min="0" max="200" value="${d}" data-s="${esc(k)}" id="m_c_${esc(k)}"></label>`).join(''); };
-  $('#m_ens').onchange = fill; fill();
+/* ---------- guided setup ---------- */
+const W = { step: 0, group: null, counts: {}, size: 1, formation: 'choir', conductor: true, piano: true, venue: null, own: { name: '', w: '', d: '' }, title: '' };
+const wizSections = () => (SP_ENSEMBLES.find(e => e.id === (W.group === 'choir' ? W.formation : W.group)) || { sections: [] }).sections;
+const wizTotal = () => wizSections().reduce((n, [k]) => n + (/Timp|Harp/.test(k) ? 0 : (W.counts[k] || 0)), 0);
+function miniIcon(g) {
+  let h = '<svg viewBox="0 0 56 44" aria-hidden="true"><path d="M4 40h48" stroke="currentColor" stroke-width="1.5" opacity=".35" stroke-linecap="round"/>';
+  if (!g.rows.length) return h + '<rect x="8" y="8" width="40" height="28" rx="3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 3" opacity=".6"/></svg>';
+  const cols = ['#3f7fd0', '#2fa37f', '#dd8a36', '#cf4d55'];
+  g.rows.forEach((n, i) => { for (let j = 0; j < n; j++) {
+    let x, y;
+    if (g.flat) { x = 28 + (j - (n - 1) / 2) * 5.2; y = 30 - i * 8; }
+    else { const r = 9 + i * 7.5, a = Math.PI * (0.12 + 0.76 * (n === 1 ? 0.5 : j / (n - 1))); x = 28 - r * Math.cos(a); y = 38 - r * Math.sin(a); }
+    h += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.1" fill="${cols[i % 4]}"/>`;
+  } });
+  return h + (g.conductor ? '<rect x="25.5" y="35.5" width="5" height="5" rx="1" fill="currentColor"/>' : '') + '</svg>';
 }
+function openWizard() {
+  Object.assign(W, { step: 0, group: null, counts: {}, size: 1, title: '', venue: venueOf().id === 'custom' ? '__own' : venueOf().id });
+  if (W.venue === '__own') W.own = { name: '', w: doc.custom.front, d: doc.custom.depth };
+  $('#coach').hidden = true; $('#wiz').hidden = false; wizRender();
+}
+function closeWizard() { $('#wiz').hidden = true; set.welcomed = true; saveSet(); svg.focus(); }
+function wizPickGroup(id) {
+  W.group = id; W.size = 1; W.counts = {};
+  const g = SP_GROUPS.find(x => x.id === id); W.conductor = !!g.conductor; W.piano = true;
+  wizSections().forEach(([k, d]) => W.counts[k] = d);
+}
+function wizScale(f) {
+  W.size = f;
+  wizSections().forEach(([k, d]) => W.counts[k] = /Timp|Harp/.test(k) ? d : Math.max(d ? 1 : 0, Math.round(d * f)));
+}
+function wizRender() {
+  const blank = W.group === 'blank', names = ['Your group', 'Your players', 'Your stage'];
+  $('#wizSteps').innerHTML = names.map((n, i) => (blank && i === 1) ? '' : `<li class="${i === W.step ? 'on' : i < W.step ? 'done' : ''}"><i>${blank && i === 2 ? 2 : i + 1}</i><span>${n}</span></li>`).join('');
+  const body = $('#wizBody'); let h = '';
+  if (W.step === 0) {
+    h = `<h2 id="wizTitle">What are you setting up?</h2><p class="lead">Answer three quick questions and the chairs, stands and instruments are laid out on the stage for you, to scale. You can move anything afterwards.</p>
+      <div class="cards">${SP_GROUPS.map(g => `<button class="card" data-g="${g.id}" aria-pressed="${W.group === g.id}">${miniIcon(g)}<span><b>${esc(g.title)}</b><small>${esc(g.blurb)}</small></span></button>`).join('')}</div>`;
+    if (doc.ents.length && !/^Example:/.test(doc.title || '')) h += '<p class="hint">This replaces the chairs and instruments on your current plan. Undo brings them back.</p>';
+  } else if (W.step === 1) {
+    const g = SP_GROUPS.find(x => x.id === W.group), secs = wizSections();
+    h = `<h2 id="wizTitle">Who is performing?</h2><p class="lead">Set how many people play each instrument in your ${esc(g.title.toLowerCase())}. Not sure yet? Pick a rough size and fine-tune later.</p>`;
+    if (secs.length > 1) h += `<div class="sizes"><span>Rough size</span>${[['Small', 0.6], ['Medium', 1], ['Large', 1.4]].map(([n, f]) => `<button class="chip" data-size="${f}" aria-pressed="${W.size === f}">${n}</button>`).join('')}</div>`;
+    if (W.group === 'choir') h += `<div class="sizes"><span>Arrangement</span><button class="chip" data-form="choir" aria-pressed="${W.formation === 'choir'}">Sopranos, altos, tenors, basses side by side</button><button class="chip" data-form="choir2" aria-pressed="${W.formation === 'choir2'}">Sopranos and altos in front, men behind</button></div>`;
+    h += '<div class="fams">' + SP_FAMILIES.map(([fam, keys]) => { const mine = secs.filter(([k]) => keys.includes(k)); if (!mine.length) return '';
+      return `<div class="fam"><h3>${fam}</h3>${mine.map(([k]) => `<div class="stepper"><i style="background:${spSectionColour(k)}"></i><label for="w_${k}">${esc(fullName(k))}</label><button data-step="-1" data-k="${k}" aria-label="One fewer: ${esc(fullName(k))}">−</button><input id="w_${k}" type="number" inputmode="numeric" min="0" max="200" value="${W.counts[k]}" data-k="${k}"><button data-step="1" data-k="${k}" aria-label="One more: ${esc(fullName(k))}">+</button></div>`).join('')}</div>`; }).join('') + '</div>';
+    h += `<div class="extras"><label class="check"><input type="checkbox" id="w_cond"${W.conductor ? ' checked' : ''}> Add a conductor's podium and music stand</label>${W.group === 'choir' ? `<label class="check"><input type="checkbox" id="w_piano"${W.piano ? ' checked' : ''}> Add a grand piano for the accompanist</label>` : ''}${W.group === 'bigband' ? '<p class="muted">Piano, drum kit, bass amp and guitar amp are added for the rhythm section.</p>' : ''}</div>`;
+  } else {
+    const row = (id, name, size) => `<button class="venue" data-v="${esc(id)}" aria-pressed="${W.venue === id}"><span class="dot"></span><b>${esc(name)}</b><small>${esc(size)}</small></button>`;
+    const sz = v => `${v.front} m wide, ${v.depth} m deep`;
+    h = `<h2 id="wizTitle">Where are you performing?</h2><p class="lead">Pick the stage so the plan is drawn to its real size. The sizes come from each venue's published technical sheet.</p><div class="venues">`;
+    h += row('__own', 'My venue is not listed, or I am not sure yet', 'Type a size');
+    if (W.venue === '__own') h += `<div class="ownstage"><label>Name of the stage<input type="text" id="w_oname" maxlength="60" value="${esc(W.own.name)}" placeholder="For example: School hall"></label><label>Width in metres<input type="number" id="w_ow" min="1" max="100" step="0.1" value="${esc(W.own.w)}" placeholder="14"></label><label>Depth in metres<input type="number" id="w_od" min="1" max="100" step="0.1" value="${esc(W.own.d)}" placeholder="10"></label><p>Width is side to side as the audience sees it. Depth is front edge to back wall. Leave them empty for a typical 14 by 10 metre stage and change it later.</p></div>`;
+    if (myStages.length) h += '</div><p class="vgroup">Stages you added</p><div class="venues">' + myStages.map(v => row(v.id, v.name, sz(v))).join('');
+    h += '</div><p class="vgroup">Singapore venues</p><div class="venues">' + SP_VENUES.map(v => row(v.id, v.name, sz(v))).join('') + '</div>';
+    h += `<div class="named"><label>Name this plan (optional)<input type="text" id="w_title" maxlength="80" value="${esc(W.title)}" placeholder="For example: March concert"></label></div><p id="w_err" class="werr" hidden></p>`;
+  }
+  body.innerHTML = h; body.scrollTop = 0;
+  $('#wizBack').hidden = W.step === 0;
+  $('#wizNext').textContent = W.step === 2 ? 'Build my stage plan' : 'Next';
+  $('#wizNext').disabled = W.step === 0 && !W.group;
+  wizNote();
+}
+function wizNote() { $('#wizNote').textContent = W.step === 1 ? `${wizTotal()} performers` : W.step === 0 && !W.group ? 'Pick one to continue' : ''; }
+function wizKeep() {
+  const g = id => { const e = $('#' + id); return e ? e.value.trim() : null; };
+  if (g('w_title') != null) W.title = g('w_title');
+  if (g('w_oname') != null) W.own = { name: g('w_oname'), w: g('w_ow'), d: g('w_od') };
+}
+$('#wizBody').addEventListener('click', ev => {
+  const b = ev.target.closest('button'); if (!b) return;
+  if (b.dataset.g) { wizPickGroup(b.dataset.g); wizRender(); $('#wizNext').focus(); }
+  else if (b.dataset.size) { wizScale(parseFloat(b.dataset.size)); wizRender(); }
+  else if (b.dataset.form) { W.formation = b.dataset.form; wizRender(); }
+  else if (b.dataset.step) { const k = b.dataset.k; W.counts[k] = clamp((W.counts[k] || 0) + parseInt(b.dataset.step, 10), 0, 200); $('#w_' + k).value = W.counts[k]; W.size = 0; document.querySelectorAll('[data-size]').forEach(c => c.setAttribute('aria-pressed', 'false')); wizNote(); }
+  else if (b.dataset.v) { wizKeep(); W.venue = b.dataset.v; wizRender(); const sel = $('#wizBody [aria-pressed="true"].venue'); if (sel) sel.scrollIntoView({ block: 'nearest' }); if (W.venue === '__own') $('#w_oname').focus(); }
+});
+$('#wizBody').addEventListener('input', ev => {
+  const t = ev.target;
+  if (t.dataset.k) { W.counts[t.dataset.k] = clamp(parseInt(t.value, 10) || 0, 0, 200); wizNote(); }
+  else if (t.id === 'w_cond') W.conductor = t.checked; else if (t.id === 'w_piano') W.piano = t.checked;
+});
+$('#wizBody').addEventListener('dblclick', ev => { if (ev.target.closest('.card') && W.group) $('#wizNext').click(); });
+$('#wizBack').onclick = () => { wizKeep(); W.step = W.step === 2 && W.group === 'blank' ? 0 : W.step - 1; wizRender(); };
+$('#wizNext').onclick = () => {
+  if (W.step === 0) { W.step = W.group === 'blank' ? 2 : 1; wizRender(); return; }
+  if (W.step === 1) { W.step = 2; wizRender(); return; }
+  wizKeep();
+  if (W.venue === '__own') {
+    const w = parseFloat(W.own.w), d = parseFloat(W.own.d), fail = m => { const e = $('#w_err'); e.textContent = m; e.hidden = false; e.scrollIntoView({ block: 'nearest' }); };
+    if ((W.own.w && !(w >= 1 && w <= 100)) || (W.own.d && !(d >= 1 && d <= 100))) return fail('Enter the width and depth in metres, between 1 and 100.');
+    if (W.own.name && w && d) { const st = { id: 'my-' + uid(), name: W.own.name, front: R(w), rear: R(w), depth: R(d), bow: 0, xoff: 0 }; myStages.push(st); saveStages(); doc.venue = st.id; doc.venueData = clone(st); fillVenueSel(); }
+    else { doc.venue = 'custom'; delete doc.venueData; doc.custom = { front: w || 14, rear: w || 14, depth: d || 10, bow: 0 }; }
+  } else { doc.venue = W.venue; const m = myStages.find(x => x.id === W.venue); if (m) doc.venueData = clone(m); else delete doc.venueData; }
+  const g = SP_GROUPS.find(x => x.id === W.group);
+  if (W.group === 'blank') { doc.ents = doc.ents.filter(e => !(e.t === 'row' || (e.t === 'item' && /seating|stands|instruments/.test(layerOf(e))) || (e.t === 'item' && /podium|condstand/.test(e.kind)))); sel.clear(); }
+  else {
+    buildEnsemble(W.group === 'choir' ? W.formation : W.group, W.counts, true);
+    if (!W.conductor) doc.ents = doc.ents.filter(e => !(e.t === 'item' && /podium|condstand/.test(e.kind)));
+    if (W.group === 'choir' && !W.piano) doc.ents = doc.ents.filter(e => !(e.t === 'item' && e.kind === 'grand'));
+  }
+  doc.title = W.title || (W.group === 'blank' ? '' : g.title);
+  syncHeader(); commit(); closeWizard(); fit();
+  requestAnimationFrame(() => showCoach(g));
+};
+$('#wizClose').onclick = closeWizard;
+$('#wiz').addEventListener('pointerdown', ev => { if (ev.target === $('#wiz')) closeWizard(); });
+function showCoach(g) {
+  const I = inventory(), v = venueOf(), blank = g.id === 'blank';
+  const sum = blank ? `Empty stage: ${esc(v.name)}.` : `${I.nPlayers} performers placed on ${esc(v.name)}.`;
+  const off = lastOff ? `<p class="note warn"><b>${lastOff} ${lastOff === 1 ? 'position does' : 'positions do'} not fit</b> on this stage (ringed in pink). Drag them in, set up a smaller group, or pick a bigger stage.</p>` : '';
+  $('#coach').innerHTML = `<h3>${blank ? 'Your stage is ready' : 'Your plan is ready'}</h3><p class="sum">${sum}</p>${off}
+    <ol><li>${blank ? 'Pick chairs or equipment on the left, then click the stage to put them down.' : 'Drag any chair, row or instrument to move it.'}</li><li>Click something to change it on the right: number of chairs, labels, size.</li><li>Press Download for a picture to send to your venue or crew.</li></ol>
+    <div class="btnrow"><button data-coach="redo">Change my answers</button><button data-coach="ok" class="primary">Got it</button></div>`;
+  $('#coach').hidden = false;
+  hint(blank ? 'Pick something on the left, then click the stage to place it.' : 'Drag things to move them. Click one to change it on the right.');
+}
+$('#coach').addEventListener('click', ev => { const a = ev.target.dataset.coach; if (!a) return; $('#coach').hidden = true; if (a === 'redo') { const keep = { group: W.group, counts: Object.assign({}, W.counts), size: W.size }; openWizard(); if (keep.group) { Object.assign(W, keep); wizRender(); } } });
+
 function help() {
-  openModal('Commands and shortcuts', `<div class="help">
+  openModal('How Stage Planner works', `<ol class="guide">
+    <li><span class="n">1</span><span><b>Set up my group</b>Answer three questions: what kind of group, how many on each instrument, and which stage. The plan is drawn for you, to scale.</span></li>
+    <li><span class="n">2</span><span><b>Move things around</b>Drag a chair, a row or an instrument. Click one to change it on the right. A row has two handles: one changes how wide the curve is, the other adds or removes chairs.</span></li>
+    <li><span class="n">3</span><span><b>Add what is missing</b>Pick a piano, riser, timpani or anything else from the left, then click the stage to put it down.</span></li>
+    <li><span class="n">4</span><span><b>Check it fits</b>Anything outside the stage edge is ringed in pink. The list on the right counts chairs, stands and players for your crew.</span></li>
+    <li><span class="n">5</span><span><b>Download</b>Save a picture or a PDF to send to the venue. Your plan is also saved in this browser as you work.</span></li>
+  </ol>
+  <p class="muted">Handy: scroll to zoom, drag with the right mouse button to slide the view, Ctrl+Z to undo, Delete to remove what is selected. The short labels on chairs (Vn1, Tpt and so on) are spelled out in the list on the right.</p>
+  <details${set.adv ? ' open' : ''}><summary>Drafting commands and shortcuts (Advanced tools)</summary><div class="help">
   <h3>Draw (type, then Enter)</h3><dl><dt>L</dt><dd>Line</dd><dt>PL</dt><dd>Polyline. Enter to finish, C to close</dd><dt>REC</dt><dd>Rectangle</dd><dt>C</dt><dd>Circle</dd><dt>A</dt><dd>Arc through 3 points</dd><dt>T</dt><dd>Text</dd><dt>DIM</dt><dd>Dimension between 2 points</dd><dt>DI</dt><dd>Measure a distance</dd><dt>ROW</dt><dd>Add a row of chairs</dd></dl>
   <h3>Typed points</h3><dl><dt>3,2</dt><dd>3 m right of centre, 2 m upstage</dd><dt>@1,0.5</dt><dd>Relative to the last point</dd><dt>@2&lt;45</dt><dd>2 m at 45°</dd><dt>2.5</dt><dd>2.5 m towards the cursor</dd></dl>
   <h3>Edit</h3><dl><dt>E / Del</dt><dd>Erase selection</dd><dt>CO / Ctrl+D</dt><dd>Duplicate</dd><dt>Alt+drag</dt><dd>Drag a copy</dd><dt>MI</dt><dd>Mirror a copy across the centre line</dd><dt>FLIP</dt><dd>Flip across the centre line</dd><dt>RO 30</dt><dd>Rotate 30°</dd><dt>[ ]</dt><dd>Rotate 15° left or right</dd><dt>M 1,0.5</dt><dd>Move by a typed distance</dd><dt>Arrows</dt><dd>Nudge one snap step (Shift x10)</dd><dt>X</dt><dd>Explode a row into single chairs</dd><dt>Ctrl+Z / Y</dt><dd>Undo, redo</dd><dt>Ctrl+C / V</dt><dd>Copy, paste</dd></dl>
   <h3>View and aids</h3><dl><dt>Wheel / pinch</dt><dd>Zoom</dd><dt>Right or middle drag</dt><dd>Pan</dd><dt>Z</dt><dd>Zoom to fit</dd><dt>F7</dt><dd>Grid</dd><dt>F9</dt><dd>Snap to grid</dd><dt>F8</dt><dd>Ortho (or hold Shift)</dd><dt>F3</dt><dd>Snap to object points</dd><dt>Enter</dt><dd>Repeat the last command</dd><dt>Esc</dt><dd>Cancel</dd></dl>
-  </div><p class="muted">Lock a layer (risers, for example) once it is set so you can't move it by accident.</p>`);
+  </div></details>`, [{ label: 'Set up my group', fn: () => { setTimeout(openWizard, 0); } }, { label: 'Close', primary: true }]);
+}
+function setMode(adv) {
+  set.adv = adv; saveSet(); document.body.classList.toggle('simple', !adv);
+  const b = $('#btnMode'); b.textContent = adv ? 'Back to simple view' : 'Advanced tools'; b.setAttribute('aria-pressed', String(adv));
+  b.title = adv ? 'Hide the drafting tools' : 'Show drawing tools, layers, snapping and the command line';
+  if (!adv && !/select|pan|text|measure|place/.test(tool)) setTool('select');
+  propsPanel(); render();
 }
 function showMenu(anchor, items) {
   const m = $('#menu'); m.innerHTML = '';
-  items.forEach(it => { if (!it) { m.appendChild(document.createElement('hr')); return; } const b = document.createElement('button'); b.textContent = it[0]; b.onclick = () => { m.hidden = true; it[1](); }; m.appendChild(b); });
+  items.forEach(it => { if (!it) { m.appendChild(document.createElement('hr')); return; } const b = document.createElement('button'); b.textContent = it[0]; if (it[2]) { const sm = document.createElement('small'); sm.textContent = it[2]; b.appendChild(sm); } b.onclick = () => { m.hidden = true; it[1](); }; m.appendChild(b); });
   m.hidden = false; const r = anchor.getBoundingClientRect();
   m.style.top = r.bottom + 4 + 'px'; m.style.left = Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8)) + 'px';
 }
-document.addEventListener('pointerdown', ev => { const m = $('#menu'); if (!m.hidden && !m.contains(ev.target) && ev.target.id !== 'btnFile') m.hidden = true; });
+document.addEventListener('pointerdown', ev => { const m = $('#menu'); if (!m.hidden && !m.contains(ev.target) && !ev.target.closest('.menu-btn')) m.hidden = true; });
 
 /* ---------- files and export ---------- */
 function fileBase() { return (doc.title || 'stage-plan').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').slice(0, 60) || 'stage-plan'; }
@@ -1099,11 +1219,14 @@ const ICON = {
   dup: '<rect x="8" y="8" width="12" height="12"/><path d="M4 16V4h12"/>', del: '<path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13"/>'
 };
 function buildTools() {
-  const T = [['select', 'Select and move (Esc)'], ['pan', 'Pan'], null, ['line', 'Line (L)'], ['pline', 'Polyline (PL)'], ['rect', 'Rectangle (REC)'], ['circle', 'Circle (C)'], ['arc', 'Arc (A)'], ['text', 'Text (T)'], null, ['dim', 'Dimension (DIM)'], ['measure', 'Measure (DI)'], null];
-  const A = [['rotl', 'Rotate left 15° ([)', () => rotateSel(-15)], ['rotr', 'Rotate right 15° (])', () => rotateSel(15)], ['mirror', 'Mirror a copy across the centre line (MI)', () => mirror(true)], ['dup', 'Duplicate (Ctrl+D)', () => duplicate()], ['del', 'Delete (Del)', () => erase()]];
+  const T = [['select', 'Select and move (Esc)', 'Select'], ['pan', 'Slide the view', 'Move view'], null, ['line', 'Line (L)'], ['pline', 'Polyline (PL)'], ['rect', 'Rectangle (REC)'], ['circle', 'Circle (C)'], ['arc', 'Arc (A)'], ['text', 'Add a text label (T)', 'Label'], null, ['dim', 'Dimension (DIM)'], ['measure', 'Measure a distance (DI)', 'Measure'], null];
+  const A = [['rotl', 'Turn left 15° ([)', () => rotateSel(-15), 'Turn left'], ['rotr', 'Turn right 15° (])', () => rotateSel(15), 'Turn right'], ['mirror', 'Mirror a copy across the centre line (MI)', () => mirror(true)], ['dup', 'Make a copy (Ctrl+D)', () => duplicate(), 'Copy'], ['del', 'Delete what is selected (Del)', () => erase(), 'Delete']];
   const el = $('#tools');
-  T.forEach(t => { if (!t) { el.appendChild(document.createElement('hr')); return; } const b = document.createElement('button'); b.dataset.tool = t[0]; b.title = t[1]; b.setAttribute('aria-label', t[1]); b.innerHTML = `<svg viewBox="0 0 24 24">${ICON[t[0]]}</svg>`; b.onclick = () => setTool(t[0]); el.appendChild(b); });
-  A.forEach(t => { const b = document.createElement('button'); b.title = t[1]; b.setAttribute('aria-label', t[1]); b.innerHTML = `<svg viewBox="0 0 24 24">${ICON[t[0]]}</svg>`; b.onclick = t[2]; el.appendChild(b); });
+  const mk = (id, title, label) => { const b = document.createElement('button'); b.title = title; b.setAttribute('aria-label', title); b.innerHTML = `<svg viewBox="0 0 24 24">${ICON[id]}</svg>` + (label ? `<span>${label}</span>` : ''); if (!label) b.className = 'adv'; el.appendChild(b); return b; };
+  let lastHr = null;
+  T.forEach(t => { if (!t) { lastHr = document.createElement('hr'); el.appendChild(lastHr); return; } const b = mk(t[0], t[1], t[2]); b.dataset.tool = t[0]; b.onclick = () => setTool(t[0]); });
+  el.querySelectorAll('hr')[1].className = 'adv';
+  A.forEach(t => { mk(t[0], t[1], t[3]).onclick = t[2]; });
 }
 function buildLibrary(q) {
   q = (q || '').toLowerCase(); const groups = {};
@@ -1127,8 +1250,9 @@ function wire() {
     commit(); fit(); log('Stage: ' + venueOf().name);
   };
   $('#planTitle').onchange = ev => { doc.title = ev.target.value.trim(); commit(); };
-  $('#btnUndo').onclick = undo; $('#btnRedo').onclick = redo; $('#btnEnsemble').onclick = ensembleDialog; $('#btnHelp').onclick = help; $('#btnAddRow').onclick = addRow;
-  $('#btnFile').onclick = ev => showMenu(ev.currentTarget, [['New plan', newPlan], ['Open plan file…', () => $('#fileIn').click()], ['Save plan file (.json)', saveFilePlan], ['Plans saved in this browser…', plansDialog], null, ['Export picture (.png)', exportPNG], ['Export drawing (.svg)', () => { saveFile(fileBase() + '.svg', exportSVGString(), 'image/svg+xml'); render(); }]].concat(inArtifact ? [] : [['Print or save as PDF', printPlan]]));
+  $('#btnUndo').onclick = undo; $('#btnRedo').onclick = redo; $('#btnEnsemble').onclick = openWizard; $('#btnMode').onclick = () => setMode(!set.adv); $('#btnHelp').onclick = help; $('#btnAddRow').onclick = addRow;
+  $('#btnDownload').onclick = ev => showMenu(ev.currentTarget, [['Picture (.png)', exportPNG, 'Best for sending by email or chat']].concat(inArtifact ? [] : [['Print or save as PDF', printPlan, 'A4 landscape with title and equipment list']]).concat([['Drawing (.svg)', () => { saveFile(fileBase() + '.svg', exportSVGString(), 'image/svg+xml'); render(); }, 'Stays sharp at any size'], null, ['Plan file (.json)', saveFilePlan, 'To open and keep editing later, or share with a colleague']]));
+  $('#btnFile').onclick = ev => showMenu(ev.currentTarget, [['Start again with the guided setup', openWizard], ['Clear the stage', newPlan], null, ['Open a plan file…', () => $('#fileIn').click()], ['Plans saved in this browser…', plansDialog]]);
   $('#zIn').onclick = () => { const r = svg.getBoundingClientRect(); zoomAt(r.left + r.width / 2, r.top + r.height / 2, 1.25); };
   $('#zOut').onclick = () => { const r = svg.getBoundingClientRect(); zoomAt(r.left + r.width / 2, r.top + r.height / 2, 0.8); };
   $('#zFit').onclick = fit;
@@ -1137,7 +1261,8 @@ function wire() {
   $('#libSearch').oninput = ev => buildLibrary(ev.target.value);
   $('#btnLeft').onclick = () => { $('#leftPanel').classList.toggle('show'); $('#rightPanel').classList.remove('show'); };
   $('#btnRight').onclick = () => { $('#rightPanel').classList.toggle('show'); $('#leftPanel').classList.remove('show'); };
-  new ResizeObserver(render).observe(wrap);
+  let lastW = 0;
+  new ResizeObserver(() => { const w = wrap.clientWidth; if (lastW && Math.abs(w - lastW) / lastW > 0.25) fit(); else render(); lastW = w; }).observe(wrap);
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
   new MutationObserver(render).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 }
@@ -1149,9 +1274,11 @@ function start(hot) {
   loadStages(); buildTools(); buildLibrary(''); wire(); syncToggles();
   if (saved && Array.isArray(saved.ents)) doc = fixDoc(saved);
   else { doc = blankDoc(); doc.title = 'Example: symphony orchestra'; buildEnsemble('orchestra'); }
-  syncHeader(); setTool('select'); commit();
+  syncHeader(); setTool('select'); commit(); setMode(!!set.adv);
   requestAnimationFrame(fit);
-  log('Ready. Pick a stage at the top, then use Ensemble layout or Add row of chairs. Type HELP for commands.');
+  log('Ready. Press Set up my group to lay out a stage, or drag things to move them. Type HELP for commands.');
+  hint('Drag things to move them. Click one to change it on the right.');
+  if (!set.welcomed) openWizard();
   if (inArtifact) window.claude.use('downloads').then(d => { dl = d; }).catch(() => {});
   const h = window.claude && window.claude.hot; if (h && h.snapshot) h.snapshot(() => ({ doc }));
 }

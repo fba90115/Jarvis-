@@ -4,65 +4,69 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stage Planner</title>
-<meta name="claude:search" content="Stage Planner is a 2D drafting tool for laying out bands, orchestras, choirs and Chinese orchestras on stage, drawn to scale in metres. Pick a Singapore concert hall stage as a template or enter your own stage size, add arcs of chairs and stands, place pianos, percussion and risers, then export a stage plot. It works like a simple CAD program with a command line, snapping, layers and dimensions. Also called a stage plot maker or seating chart maker.">
+<meta name="claude:search" content="Stage Planner draws a to-scale seating plan for a band, orchestra, choir or Chinese orchestra on a real stage. Answer three questions (what kind of group, how many players on each instrument, which Singapore concert hall or your own stage size) and it lays out the chairs, stands and instruments for you. Then drag things around and download a stage plot. Also called a stage plot maker or seating chart maker.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
-<body>
+<body class="simple">
 <header class="top">
-  <div class="brand"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 19h18M5 19a7 7 0 0 1 14 0M8.5 19a3.5 3.5 0 0 1 7 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="6" r="1.6" fill="currentColor"/></svg><span>Stage Planner</span></div>
-  <input id="planTitle" class="title-input" aria-label="Plan title" placeholder="Plan title" maxlength="80">
-  <label class="venue-pick"><span>Stage</span><select id="venueSel" aria-label="Stage template"></select></label>
+  <div class="brand"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M3 19h18M5 19a7 7 0 0 1 14 0M8.5 19a3.5 3.5 0 0 1 7 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="6" r="1.8" fill="currentColor"/></svg><span>Stage Planner</span></div>
+  <input id="planTitle" class="title-input" aria-label="Plan name" placeholder="Name this plan" maxlength="80">
+  <label class="venue-pick"><span>Stage</span><select id="venueSel" aria-label="Stage"></select></label>
   <span class="spacer"></span>
-  <button id="btnUndo" class="tb" title="Undo (Ctrl+Z)">Undo</button>
-  <button id="btnRedo" class="tb" title="Redo (Ctrl+Y)">Redo</button>
-  <button id="btnEnsemble" class="tb primary">Ensemble layout</button>
-  <button id="btnFile" class="tb">File</button>
-  <button id="btnHelp" class="tb" title="Commands and shortcuts">Help</button>
-  <button id="btnLeft" class="tb only-narrow" aria-label="Show library">Library</button>
-  <button id="btnRight" class="tb only-narrow" aria-label="Show properties">Panels</button>
+  <button id="btnEnsemble" class="tb primary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4zM18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z"/></svg>Set up my group</button>
+  <button id="btnUndo" class="tb icon" title="Undo (Ctrl+Z)" aria-label="Undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5L3 10l5 5M3 10h11a5 5 0 0 1 0 10h-3"/></svg></button>
+  <button id="btnRedo" class="tb icon" title="Redo (Ctrl+Y)" aria-label="Redo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5l5 5-5 5M21 10H10a5 5 0 0 0 0 10h3"/></svg></button>
+  <button id="btnDownload" class="tb menu-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>Download</button>
+  <button id="btnFile" class="tb menu-btn">File</button>
+  <button id="btnHelp" class="tb">Help</button>
+  <button id="btnLeft" class="tb only-narrow">Add things</button>
+  <button id="btnRight" class="tb only-narrow">Details</button>
 </header>
 
 <main class="work">
-  <nav class="tools" id="tools" aria-label="Drawing tools"></nav>
+  <nav class="tools" id="tools" aria-label="Tools"></nav>
 
   <aside class="panel left" id="leftPanel">
     <section class="rowbox">
-      <button id="btnAddRow" class="wide primary">Add row of chairs</button>
-      <p class="hint">Each row is an arc around the podium. Select a row to change its chairs, radius and labels.</p>
+      <h2 class="ptitle">Add to the stage</h2>
+      <button id="btnAddRow" class="wide primary">Add a row of chairs</button>
+      <p class="hint">A row curves around the conductor. Click it afterwards to change how many chairs it has.</p>
     </section>
     <section class="lib">
-      <input id="libSearch" type="search" placeholder="Search equipment" aria-label="Search equipment">
+      <input id="libSearch" type="search" placeholder="Search: piano, riser, timpani…" aria-label="Search equipment">
       <div id="libList"></div>
-      <p class="hint">Sizes are typical footprints. Select an item to set its real size.</p>
+      <p class="hint">Pick an item, then click on the stage to put it down. Sizes are typical and can be changed.</p>
     </section>
   </aside>
 
   <div class="canvas-wrap" id="wrap">
     <svg id="cv" xmlns="http://www.w3.org/2000/svg" tabindex="0" aria-label="Stage drawing"></svg>
     <div class="float tl" id="warn" hidden></div>
+    <div class="coach" id="coach" hidden></div>
     <div class="float br">
       <button id="zOut" title="Zoom out" aria-label="Zoom out">−</button>
-      <button id="zFit" title="Zoom to fit (Z E)">Fit</button>
+      <button id="zFit" title="Show the whole stage">Fit</button>
       <button id="zIn" title="Zoom in" aria-label="Zoom in">+</button>
     </div>
   </div>
 
   <aside class="panel right" id="rightPanel">
-    <details open><summary>Properties</summary><div id="props"></div></details>
+    <details open><summary>Selected item</summary><div id="props"></div></details>
     <details open><summary>Stage</summary><div id="venueInfo"></div></details>
-    <details open><summary>Layers</summary><div id="layers"></div></details>
-    <details open><summary>Equipment list</summary><div id="inventory"></div></details>
+    <details open class="adv"><summary>Layers</summary><div id="layers"></div></details>
+    <details open><summary>Who and what is on stage</summary><div id="inventory"></div></details>
   </aside>
 </main>
 
 <footer class="bottom">
-  <div class="cmd">
-    <div id="cmdLog" class="cmd-log" aria-live="polite"></div>
+  <p id="hintText" class="hintbar" aria-live="polite"></p>
+  <div class="cmd adv">
+    <div id="cmdLog" class="cmd-log"></div>
     <div class="cmd-line"><span id="cmdPrompt">Command:</span><input id="cmdIn" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Command line"></div>
   </div>
-  <div class="status">
+  <div class="status adv">
     <span id="coords" class="coords">X 0.00  Y 0.00</span>
     <button id="tgGrid" class="tg" title="Show grid (F7)">GRID</button>
     <button id="tgSnap" class="tg" title="Snap to grid (F9)">SNAP</button>
@@ -73,10 +77,16 @@
     <button id="tgOsnap" class="tg" title="Snap to points on objects (F3)">OSNAP</button>
     <span id="zoomPct" class="coords"></span>
   </div>
+  <button id="btnMode" class="modebtn" aria-pressed="false"></button>
 </footer>
 
 <div id="menu" class="menu" hidden></div>
-<div id="modal" class="modal" hidden><div class="modal-card" role="dialog" aria-modal="true"><h2 id="modalTitle"></h2><div id="modalBody"></div><div id="modalBtns" class="modal-btns"></div></div></div>
+<div id="modal" class="modal" hidden><div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><h2 id="modalTitle"></h2><div id="modalBody"></div><div id="modalBtns" class="modal-btns"></div></div></div>
+<div id="wiz" class="modal wiz" hidden><div class="wiz-card" role="dialog" aria-modal="true" aria-labelledby="wizTitle">
+  <div class="wiz-head"><ol id="wizSteps" class="steps"></ol><button id="wizClose" class="tb icon" aria-label="Close setup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div id="wizBody" class="wiz-body"></div>
+  <div class="wiz-foot"><button id="wizBack" class="tb">Back</button><span id="wizNote" class="wiz-note" aria-live="polite"></span><button id="wizNext" class="tb primary">Next</button></div>
+</div></div>
 <input id="fileIn" type="file" accept=".json,application/json" hidden>
 <div id="printSheet"></div>
 
