@@ -27,7 +27,8 @@ const SP_VENUES = [
   },
   {
     id: 'vch', name: 'Victoria Concert Hall',
-    risers: 'The hall has a default riser set-up, shown on a plan attached to the venue spec. Its sizes and heights are not in the published text, so risers drawn here are sized to your rows. Changing the default layout costs extra crew time, charged to the hirer.',
+    riserHeights: [0.2, 0.45, 0.75],
+    risers: 'The hall has a default riser set-up. A 2019 venue stage drawing marks three tiers at +200, +450 and +750 mm, and those heights are used here. Tier widths and depths have not been read off that drawing yet, so the footprint is sized to your rows. Changing the default layout costs extra crew time, charged to the hirer.',
     front: 19.08, rear: 19.08, depth: 9.56, xoff: 0.095,
     basis: 'Main performance area 19.08 m (w) x 9.56 m (d)',
     facts: [
