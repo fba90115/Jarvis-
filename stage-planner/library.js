@@ -169,6 +169,23 @@ const SP_ENSEMBLES = [
     }
   },
   {
+    /* SYF 2027 Arts Presentation fixed seating at UCC. Chair and stand counts are from the
+       published summary; radii, spacing and riser sizes are estimates, nothing official. */
+    id: 'syfband', name: 'SYF 2027 concert band (fixed seating)',
+    sections: [['SYF1', 16], ['SYF2', 22], ['SYF3', 26], ['SYF4', 23], ['SYFP', 14]],
+    build(c, h) {
+      const out = [], dy = 1.2, pitch = 0.65, D = 57.2958;
+      const rows = [['SYF1', 4.0, 12 / 16], ['SYF2', 5.2, 16 / 22], ['SYF3', 6.4, 20 / 26], ['SYF4', 7.6, 18 / 23]];
+      rows.forEach(([k, r, f]) => { if (c[k] > 0) out.push({ t: 'row', x: 0, y: dy, rot: 0, r, n: c[k], pitch, seat: 'chair', stands: 'none', standN: Math.round(c[k] * f), labels: [] }); });
+      if (c.SYF4 > 0) { const on = Math.min(16, c.SYF4); out.push({ t: 'item', kind: 'arcriser', x: 0, y: dy, rot: 0, r: 6.95, d: 1.3, w: Math.round((on * pitch + 0.4) / 7.6 * D), label: '', auto: 1 }); out.push({ t: 'item', kind: 'text', x: 0, y: dy - 11.9, w: 1, d: 0.35, rot: 0, label: 'Row 4: the middle ' + on + ' chairs are on a riser', auto: 1 }); }
+      if (c.SYFP > 0) {
+        out.push({ t: 'item', kind: 'arcriser', x: 0, y: dy, rot: 0, r: 8.4, d: 2.2, w: Math.round((c.SYFP * 0.9 + 0.6) / 9.6 * D), label: '', auto: 1 }); out.push({ t: 'item', kind: 'text', x: 0, y: dy - 11.2, w: 1, d: 0.35, rot: 0, label: 'Percussion on risers', auto: 1 });
+        out.push({ t: 'row', x: 0, y: dy, rot: 0, r: 9.6, n: c.SYFP, pitch: 0.9, seat: 'none', stands: 'each', labels: [] });
+      }
+      return out;
+    }
+  },
+  {
     id: 'chinese', name: 'Chinese orchestra',
     sections: [['Gaohu', 6], ['Erhu', 12], ['Zhonghu', 8], ['Gehu', 8], ['DiyinGehu', 4],
                ['Liuqin', 2], ['Pipa', 4], ['Yangqin', 2], ['Zhongruan', 4], ['Daruan', 2], ['Sanxian', 1], ['Guzheng', 1],
@@ -246,7 +263,8 @@ const SP_NAMES = {
   Gaohu: 'Gaohu', Erhu: 'Erhu', Zhonghu: 'Zhonghu', Gehu: 'Gehu or cello', DiyinGehu: 'Diyin gehu or double bass',
   Liuqin: 'Liuqin', Pipa: 'Pipa', Yangqin: 'Yangqin', Zhongruan: 'Zhongruan', Daruan: 'Daruan', Sanxian: 'Sanxian', Guzheng: 'Guzheng',
   Dizi: 'Dizi', Sheng: 'Sheng', Suona: 'Suona', Guan: 'Guan',
-  S: 'Sopranos', A: 'Altos', T: 'Tenors', B: 'Basses', Players: 'Players'
+  S: 'Sopranos', A: 'Altos', T: 'Tenors', B: 'Basses', Players: 'Players',
+  SYF1: 'Row 1 chairs', SYF2: 'Row 2 chairs', SYF3: 'Row 3 chairs', SYF4: 'Row 4 chairs', SYFP: 'Percussion music stands'
 };
 const SP_FAMILIES = [
   ['Strings', ['Vn1', 'Vn2', 'Va', 'Vc', 'Db', 'Harp']],
@@ -257,12 +275,14 @@ const SP_FAMILIES = [
   ['Brass', ['Hn', 'Tpt', 'Tbn', 'Euph', 'Tba']],
   ['Percussion', ['Perc', 'Timp']],
   ['Voices', ['S', 'A', 'T', 'B']],
-  ['Group', ['Players']]
+  ['Group', ['Players']],
+  ['Fixed seating', ['SYF1', 'SYF2', 'SYF3', 'SYF4', 'SYFP']]
 ];
 /* The choices on the first screen of the guided setup. "rows" draws the little seating picture. */
 const SP_GROUPS = [
   { id: 'orchestra', title: 'Symphony orchestra', blurb: 'Strings, woodwind, brass and percussion', rows: [5, 7, 9, 8], conductor: true },
   { id: 'band', title: 'Concert band', blurb: 'Wind band, symphonic band or wind orchestra', rows: [5, 7, 9, 9], conductor: true },
+  { id: 'syfband', title: 'SYF 2027 concert band', blurb: 'Fixed seating at UCC: 4 curved rows and percussion risers', rows: [5, 7, 9, 8], conductor: true },
   { id: 'chinese', title: 'Chinese orchestra', blurb: 'Huqin, plucked strings, winds and percussion', rows: [6, 8, 8, 6], conductor: true },
   { id: 'strings', title: 'String orchestra', blurb: 'Violins, violas, cellos and basses', rows: [4, 6, 6], conductor: true },
   { id: 'choir', title: 'Choir', blurb: 'Singers standing in rows, with or without piano', rows: [8, 9, 9], flat: true, conductor: true },

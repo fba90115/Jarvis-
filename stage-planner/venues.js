@@ -82,6 +82,27 @@ const SP_VENUES = [
     srcLabel: 'SOTA Concert Hall tech specs 2026'
   },
   {
+    id: 'ucc-hba', name: 'NUS UCC Ho Bee Auditorium',
+    risers: 'SYF 2027 band: fixed seating in 4 curved rows plus percussion risers, with 16 of the 23 chairs in row 4 on risers. Riser sizes and heights are not published, so the ones drawn are estimates.',
+    front: 14, rear: 14, depth: 13.45,
+    basis: 'Standard performance area 14 m (w) x 13.45 m (d)',
+    facts: [
+      ['Performance area (standard, with legs and cyclorama)', '14 m (w) x 13.45 m (d)'],
+      ['Performance area (without legs and cyclorama)', '15.94 m (w) x 15 m (d)'],
+      ['Proscenium', '15.94 m (w) x 11.48 m (h)'],
+      ['Apron depth', '1.74 m'],
+      ['Full stage', '33.46 m (w) x 15 m (d)'],
+      ['Stage height from auditorium floor', '1.07 m'],
+      ['Floor', 'Wood on concrete'],
+      ['Seats', '1,607 (1,710 maximum)'],
+      ['SYF 2027 band seating', 'Row 1: 16 chairs, 12 stands. Row 2: 22 chairs, 16 stands. Row 3: 26 chairs, 20 stands. Row 4: 23 chairs, 18 stands (16 chairs on risers). Percussion: 14 stands'],
+      ['SYF 2027 backline', 'Timpani (4), concert bass drum, tubular bells, marimba, xylophone, glockenspiel, gong, vibraphone, drum kit']
+    ],
+    note: 'The outline is the standard 14 m x 13.45 m performance area as a plain rectangle. For SYF an acoustic shell is set on stage, which may change the usable area. The SYF seating numbers come from Band Fusion\'s summary of the SYF 2027 guidelines (18 Oct 2026), not from MOE directly. Check the official info pack sent to your school.',
+    src: ['https://uci.nus.edu.sg/wp-content/uploads/2026/01/Rate-sheet_UCC-HBA-n-Tech-Specs.pdf', 'https://bandfusion.sg/2026/10/syf-2027-what-you-need-to-know/'],
+    srcLabel: 'UCC Ho Bee Auditorium rate sheet and tech specs (2026)'
+  },
+  {
     id: 'sccc', name: 'SCCC Far East Organization Auditorium',
     front: 21, rear: 21, depth: 13.2,
     basis: 'Main stage 21 m (w) x 13.2 m (d)',

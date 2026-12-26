@@ -114,7 +114,15 @@ function rowSeats(e) {
     seats.push({ x, y, th, label: (e.labels && e.labels[i]) || '' });
   }
   const put = (x, y, th) => stands.push({ x: x - Math.sin(th) * sd, y: y + Math.cos(th) * sd, th });
-  if (e.stands === 'each') seats.forEach(p => put(p.x, p.y, p.th));
+  if (e.standN > 0 && n) {
+    /* a set number of stands, spread evenly along the row */
+    for (let j = 0; j < e.standN; j++) {
+      const i = (j + 0.5) * n / e.standN - 0.5;
+      if (e.straight) { const off = (i - (n - 1) / 2) * e.pitch; put(e.x + off * c + e.r * s, e.y + off * s - e.r * c, a0); }
+      else { const th = a0 + (i - (n - 1) / 2) * e.pitch / e.r; put(e.x + e.r * Math.sin(th), e.y - e.r * Math.cos(th), th); }
+    }
+  }
+  else if (e.stands === 'each') seats.forEach(p => put(p.x, p.y, p.th));
   else if (e.stands === 'desk') {
     for (let i = 0; i < n; i += 2) {
       const a = seats[i], b = seats[i + 1];
@@ -839,7 +847,7 @@ function propsPanel() {
       h += field('Chairs', numIn('n', e.n, 1, 1)) + field(e.straight ? 'Distance (m)' : 'Radius (m)', numIn('r', e.r, 0.05, 0)) + field('Spacing (m)', numIn('pitch', e.pitch, 0.05, 0.3)) + field('Turn (°)', numIn('rot', R(e.rot || 0), 1));
       h += field('Shape', `<select id="p_straight" data-k="straight"><option value="0"${e.straight ? '' : ' selected'}>Arc</option><option value="1"${e.straight ? ' selected' : ''}>Straight</option></select>`);
       h += field('Seat', `<select id="p_seat" data-k="seat">${[['chair', 'Chair'], ['stool', 'Stool'], ['person', 'Standing'], ['none', 'No seat (stands only)']].map(([v, n]) => `<option value="${v}"${e.seat === v ? ' selected' : ''}>${n}</option>`).join('')}</select>`);
-      h += field('Stands', `<select id="p_stands" data-k="stands">${[['none', 'None'], ['each', 'One each'], ['desk', 'One per pair']].map(([v, n]) => `<option value="${v}"${e.stands === v ? ' selected' : ''}>${n}</option>`).join('')}</select>`);
+      h += field('Stands', `<select id="p_stands" data-k="stands">${(e.standN ? [['set', e.standN + ' spread along the row']] : []).concat([['none', 'None'], ['each', 'One each'], ['desk', 'One per pair']]).map(([v, n]) => `<option value="${v}"${(e.standN ? 'set' : e.stands) === v ? ' selected' : ''}>${n}</option>`).join('')}</select>`);
       h += field('Stand gap (m)', numIn('standGap', e.standGap == null ? 0.65 : e.standGap, 0.05, 0.2));
       h += field('Colour', colourIn(e.color, 'By label'));
       h += `<div class="f"><label class="full" for="p_labels">Labels, one per line, left to right as the conductor sees them</label><textarea id="p_labels" data-k="labels" spellcheck="false">${esc((e.labels || []).join('\n'))}</textarea></div>`;
@@ -875,7 +883,7 @@ $('#props').addEventListener('change', ev => {
     else if (k === 'labels') e.labels = v.split('\n').map(s => s.trim()).slice(0, e.n);
     else if (k === 'n') setRowN(e, num(v, e.n));
     else if (k === 'straight') e.straight = v === '1';
-    else if (k === 'seat' || k === 'stands') e[k] = v;
+    else if (k === 'stands') { if (v !== 'set') { delete e.standN; e.stands = v; } } else if (k === 'seat') e[k] = v;
     else if (k === 'yy') e.y = -num(v, -e.y);
     else if (k === 'pitch') e.pitch = clamp(num(v, e.pitch), 0.3, 5);
     else if (k === 'r') e.r = clamp(num(v, e.r), e.straight ? 0 : 0.5, 80);
@@ -997,7 +1005,7 @@ function inventory() {
       const S = rowSeats(e);
       if (KINDS[e.seat]) bump(kit, KINDS[e.seat].name, e.n);
       if (S.stands.length) bump(kit, 'Music stand', S.stands.length);
-      S.seats.forEach(p => { nPlayers++; if (p.label) bump(players, p.label); });
+      S.seats.forEach(p => { if (e.seat !== 'none') nPlayers++; if (p.label) bump(players, p.label); });
     } else if (e.t === 'item') {
       const K = KINDS[e.kind]; if (!K || K.hidden || K.shape === 'zone') continue;
       bump(kit, K.name);
@@ -1033,7 +1041,7 @@ function askText(v, done) {
 /* ---------- guided setup ---------- */
 const W = { step: 0, group: null, counts: {}, size: 1, formation: 'choir', conductor: true, piano: true, risers: 0, venue: null, own: { name: '', w: '', d: '' }, title: '' };
 const wizSections = () => (SP_ENSEMBLES.find(e => e.id === (W.group === 'choir' ? W.formation : W.group)) || { sections: [] }).sections;
-const wizTotal = () => wizSections().reduce((n, [k]) => n + (/Timp|Harp/.test(k) ? 0 : (W.counts[k] || 0)), 0);
+const wizTotal = () => wizSections().reduce((n, [k]) => n + (/Timp|Harp|SYFP/.test(k) ? 0 : (W.counts[k] || 0)), 0);
 function miniIcon(g) {
   let h = '<svg viewBox="0 0 56 44" aria-hidden="true"><path d="M4 40h48" stroke="currentColor" stroke-width="1.5" opacity=".35" stroke-linecap="round"/>';
   if (!g.rows.length) return h + '<rect x="8" y="8" width="40" height="28" rx="3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 3" opacity=".6"/></svg>';
@@ -1056,6 +1064,7 @@ function wizPickGroup(id) {
   W.group = id; W.size = 1; W.counts = {};
   const g = SP_GROUPS.find(x => x.id === id); W.conductor = !!g.conductor; W.piano = true;
   wizSections().forEach(([k, d]) => W.counts[k] = d);
+  if (id === 'syfband') { W.venue = 'ucc-hba'; W.risers = 0; }
 }
 function wizScale(f) {
   W.size = f;
@@ -1071,12 +1080,12 @@ function wizRender() {
     if (doc.ents.length && !/^Example:/.test(doc.title || '')) h += '<p class="hint">This replaces the chairs and instruments on your current plan. Undo brings them back.</p>';
   } else if (W.step === 1) {
     const g = SP_GROUPS.find(x => x.id === W.group), secs = wizSections();
-    h = `<h2 id="wizTitle">Who is performing?</h2><p class="lead">Set how many people play each instrument in your ${esc(g.title.toLowerCase())}. Not sure yet? Pick a rough size and fine-tune later.</p>`;
-    if (secs.length > 1) h += `<div class="sizes"><span>Rough size</span>${[['Small', 0.6], ['Medium', 1], ['Large', 1.4]].map(([n, f]) => `<button class="chip" data-size="${f}" aria-pressed="${W.size === f}">${n}</button>`).join('')}</div>`;
+    h = W.group === 'syfband' ? `<h2 id="wizTitle">The fixed seating</h2><p class="lead">These are the chairs set out on stage for SYF 2027 concert bands, from the published summary of the guidelines. Change a number only if the info pack sent to your school says something different.</p>` : `<h2 id="wizTitle">Who is performing?</h2><p class="lead">Set how many people play each instrument in your ${esc(g.title.toLowerCase())}. Not sure yet? Pick a rough size and fine-tune later.</p>`;
+    if (secs.length > 1 && W.group !== 'syfband') h += `<div class="sizes"><span>Rough size</span>${[['Small', 0.6], ['Medium', 1], ['Large', 1.4]].map(([n, f]) => `<button class="chip" data-size="${f}" aria-pressed="${W.size === f}">${n}</button>`).join('')}</div>`;
     if (W.group === 'choir') h += `<div class="sizes"><span>Arrangement</span><button class="chip" data-form="choir" aria-pressed="${W.formation === 'choir'}">Sopranos, altos, tenors, basses side by side</button><button class="chip" data-form="choir2" aria-pressed="${W.formation === 'choir2'}">Sopranos and altos in front, men behind</button></div>`;
     h += '<div class="fams">' + SP_FAMILIES.map(([fam, keys]) => { const mine = secs.filter(([k]) => keys.includes(k)); if (!mine.length) return '';
       return `<div class="fam"><h3>${fam}</h3>${mine.map(([k]) => `<div class="stepper"><i style="background:${spSectionColour(k)}"></i><label for="w_${k}">${esc(fullName(k))}</label><button data-step="-1" data-k="${k}" aria-label="One fewer: ${esc(fullName(k))}">−</button><input id="w_${k}" type="number" inputmode="numeric" min="0" max="200" value="${W.counts[k]}" data-k="${k}"><button data-step="1" data-k="${k}" aria-label="One more: ${esc(fullName(k))}">+</button></div>`).join('')}</div>`; }).join('') + '</div>';
-    h += `<div class="extras"><label class="check"><input type="checkbox" id="w_cond"${W.conductor ? ' checked' : ''}> Add a conductor's podium and music stand</label>${W.group === 'choir' ? `<label class="check"><input type="checkbox" id="w_piano"${W.piano ? ' checked' : ''}> Add a grand piano for the accompanist</label>` : ''}${/bigband|chamber/.test(W.group) ? '' : `<label class="check" for="w_risers" style="flex-wrap:wrap">Risers (raised platforms)<select id="w_risers" style="min-height:36px">${[[0, 'None, everyone on the flat floor'], [1, 'Back row raised'], [2, 'Back 2 rows raised'], [3, 'Back 3 rows raised'], [99, 'Every row except the front, stepping up']].map(([n, t]) => `<option value="${n}"${W.risers === n ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`}${W.group === 'bigband' ? '<p class="muted">Piano, drum kit, bass amp and guitar amp are added for the rhythm section.</p>' : ''}</div>`;
+    h += `<div class="extras"><label class="check"><input type="checkbox" id="w_cond"${W.conductor ? ' checked' : ''}> Add a conductor's podium and music stand</label>${W.group === 'choir' ? `<label class="check"><input type="checkbox" id="w_piano"${W.piano ? ' checked' : ''}> Add a grand piano for the accompanist</label>` : ''}${/bigband|chamber|syfband/.test(W.group) ? '' : `<label class="check" for="w_risers" style="flex-wrap:wrap">Risers (raised platforms)<select id="w_risers" style="min-height:36px">${[[0, 'None, everyone on the flat floor'], [1, 'Back row raised'], [2, 'Back 2 rows raised'], [3, 'Back 3 rows raised'], [99, 'Every row except the front, stepping up']].map(([n, t]) => `<option value="${n}"${W.risers === n ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`}${W.group === 'bigband' ? '<p class="muted">Piano, drum kit, bass amp and guitar amp are added for the rhythm section.</p>' : ''}</div>`;
   } else {
     const row = (id, name, size) => `<button class="venue" data-v="${esc(id)}" aria-pressed="${W.venue === id}"><span class="dot"></span><b>${esc(name)}</b><small>${esc(size)}</small></button>`;
     const sz = v => `${v.front} m wide, ${v.depth} m deep`;
@@ -1093,7 +1102,7 @@ function wizRender() {
   $('#wizNext').disabled = W.step === 0 && !W.group;
   wizNote();
 }
-function wizNote() { $('#wizNote').textContent = W.step === 1 ? `${wizTotal()} performers` : W.step === 0 && !W.group ? 'Pick one to continue' : ''; }
+function wizNote() { $('#wizNote').textContent = W.step === 1 ? `${wizTotal()} ${W.group === 'syfband' ? 'chairs' : 'performers'}` : W.step === 0 && !W.group ? 'Pick one to continue' : ''; }
 function wizKeep() {
   const g = id => { const e = $('#' + id); return e ? e.value.trim() : null; };
   if (g('w_title') != null) W.title = g('w_title');
@@ -1141,9 +1150,10 @@ $('#wiz').addEventListener('pointerdown', ev => { if (ev.target === $('#wiz')) c
 function showCoach(g) {
   const I = inventory(), v = venueOf(), blank = g.id === 'blank';
   const nr = doc.ents.filter(e => e.auto).length, rz = nr ? ` ${nr} riser ${nr === 1 ? 'tier' : 'tiers'} drawn under the back rows.` : '';
-  const sum = blank ? `Empty stage: ${esc(v.name)}.` : `${I.nPlayers} performers placed on ${esc(v.name)}.${rz}`;
+  const syf = g.id === 'syfband';
+  const sum = blank ? `Empty stage: ${esc(v.name)}.` : syf ? `${I.nPlayers} chairs set out on ${esc(v.name)} in the SYF 2027 fixed layout.` : `${I.nPlayers} performers placed on ${esc(v.name)}.${rz}`;
   const off = lastOff ? `<p class="note warn"><b>${lastOff} ${lastOff === 1 ? 'position does' : 'positions do'} not fit</b> on this stage (ringed in pink). Drag them in, set up a smaller group, or pick a bigger stage.</p>` : '';
-  $('#coach').innerHTML = `<h3>${blank ? 'Your stage is ready' : 'Your plan is ready'}</h3><p class="sum">${sum}</p>${off}
+  $('#coach').innerHTML = `<h3>${blank ? 'Your stage is ready' : 'Your plan is ready'}</h3><p class="sum">${sum}</p>${syf ? '<p class="note warn"><b>Chair and stand numbers are the published ones.</b> Where each row sits, the spacing and the riser sizes are estimates. Check them against the official stage plan.</p>' : ''}${off}
     <ol><li>${blank ? 'Pick chairs or equipment on the left, then click the stage to put them down.' : 'Drag any chair, row or instrument to move it.'}</li><li>Click something to change it on the right: number of chairs, labels, size.</li><li>Press Download for a picture to send to your venue or crew.</li></ol>
     <div class="btnrow"><button data-coach="redo">Change my answers</button><button data-coach="ok" class="primary">Got it</button></div>`;
   $('#coach').hidden = false;
